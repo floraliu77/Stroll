@@ -1,0 +1,54 @@
+{
+  "id": "cmu-demo",
+  "title": "Newell-Simon to Gates",
+  "summary": "A short walk across Carnegie Mellon's computer science corner.",
+  "cover": "gates-hillman-centers",
+  "path": [
+    {
+      "latitude": 40.443389,
+      "longitude": -79.94575
+    },
+    {
+      "latitude": 40.443578,
+      "longitude": -79.945561
+    },
+    {
+      "latitude": 40.443722,
+      "longitude": -79.945514
+    },
+    {
+      "latitude": 40.443695,
+      "longitude": -79.945313
+    },
+    {
+      "latitude": 40.443614,
+      "longitude": -79.945112
+    },
+    {
+      "latitude": 40.443605,
+      "longitude": -79.944994
+    },
+    {
+      "latitude": 40.44365,
+      "longitude": -79.944876
+    },
+    {
+      "latitude": 40.443659,
+      "longitude": -79.944829
+    }
+  ],
+  "stops": [
+    {
+      "poi": "newell-simon-hall",
+      "street": "Hamerschlag Dr"
+    },
+    {
+      "poi": "gates-hillman-centers",
+      "street": "Past the Newell Garden",
+      "cue": {
+        "text": "Leave by the main door and turn right, past the Newell Garden.",
+        "audio": null
+      }
+    }
+  ]
+}

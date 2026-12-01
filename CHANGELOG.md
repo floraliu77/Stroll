@@ -19,6 +19,8 @@ Groups: **Added** (new features), **Changed** (works differently now), **Fixed**
   question started. All 56 places now have a locate line, a question and (where there's
   something to find) a help clue, for a "Found it" checkpoint before the question. Not in the
   app yet.
+- **CMU demo drafts.** Newell-Simon Hall and Gates Hillman, with photos, and a two-stop set walk
+  between them for real location. Not in the app yet.
 
 ### Design
 - **New category icons.** Natural history is now a fossil shell (was a paw print) and History
