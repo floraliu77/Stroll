@@ -111,6 +111,8 @@ struct StopSheet: View {
     private enum MainControl { case foundIt, tellMeMore, pause, keepExploring }
     /// Opens full height, as before; the participant can slide it down.
     @State private var detent: PresentationDetent = .large
+    /// The voice's speed, shared with the player (GuideSpeed), remembered between walks.
+    @AppStorage(GuideSpeed.key) private var speed: Double = 1
     /// The panel behind the sheet (Exploring, or the walk's next stop): slid down, the sheet is
     /// exactly as tall, so the two never show at once.
     var collapsedHeight: CGFloat = 0
@@ -208,6 +210,7 @@ struct StopSheet: View {
     private var full: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
+            listeningControls
             if let poi = session.poi {
                 // At half height the photo makes way for the text and buttons (the small bar and
                 // the full sheet both show it).
@@ -241,6 +244,27 @@ struct StopSheet: View {
             case .story: focusedControl = .pause   // not Keep exploring: a stray tap would skip the story
             case .finished: focusedControl = .keepExploring
             default: break
+            }
+        }
+    }
+
+    /// Listen or Read, and the voice's speed (0.75× | 1× | 1.25×, like podcast apps): global
+    /// settings, changed right here. Switching to Read mid-place stops the voice and shows the
+    /// rest as text; back to Listen, Continue listening picks up where Read started.
+    private var listeningControls: some View {
+        HStack(spacing: 10) {
+            Picker("How to follow", selection: Binding(
+                get: { session.reading ? "read" : "listen" },
+                set: { $0 == "read" ? session.useReadMode() : session.turnOnVoice() })) {
+                Text("Listen").tag("listen")
+                Text("Read").tag("read")
+            }
+            .pickerStyle(.segmented)
+            if !session.reading {
+                Picker("Voice speed", selection: Binding(get: { GuideSpeed.choices.contains(speed) ? speed : 1 }, set: { session.setSpeed($0) })) {
+                    ForEach(GuideSpeed.choices, id: \.self) { Text(GuideSpeed.label($0)).tag($0) }
+                }
+                .pickerStyle(.segmented)
             }
         }
     }
@@ -321,15 +345,24 @@ struct StopSheet: View {
                 PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
                 listeningRow
             case .story:
+                continueListeningButton
                 listeningRow
                 PanelButton(title: continueTitle, symbol: nil, filled: false) { session.keepExploring() }
             case .finished:
+                continueListeningButton
                 PanelButton(title: continueTitle, symbol: nil, filled: true) { session.keepExploring() }
                     .accessibilityFocused($focusedControl, equals: .keepExploring)
                 PanelButton(title: "Replay", symbol: "arrow.counterclockwise", filled: false) { session.replay() }
             default:
                 EmptyView()
             }
+        }
+    }
+
+    /// After Read → Listen: play on from where Read started.
+    @ViewBuilder private var continueListeningButton: some View {
+        if session.canContinueListening {
+            PanelButton(title: "Continue listening", symbol: "play.fill", filled: true) { session.continueListening() }
         }
     }
 

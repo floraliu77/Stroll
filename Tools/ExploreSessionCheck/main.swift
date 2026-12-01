@@ -197,6 +197,7 @@ func runChecks() async {
     await checkSetWalkDemo(content)
     await checkListening(content)
     await checkArrivalCheckpoints(content)
+    await checkAutoContinueAndReadSwitch(content)
     print("All exploring checks passed.")
 }
 
@@ -765,4 +766,55 @@ func checkArrivalCheckpoints(_ content: StrollContent) async {
     await waitFor("walk: give up") { session.phase == .exploring && session.stopIndex == 1 }
     check(!session.foundStop(0), "a stop given up on isn't counted as found, and the walk moves on")
     session.end(); session.reset()
+}
+
+
+/// After the story, Stroll moves on by itself if nobody taps (silently); the Listen / Read
+/// switch works mid-place.
+@MainActor
+func checkAutoContinueAndReadSwitch(_ content: StrollContent) async {
+    let quick = ExploreSession.Timing(preview: 0.05, betweenLines: 0.01, quietAfterStop: 0,
+                                      nudgeAfter: 5, giveUpAfter: 5, herePause: 0.05, autoContinueAfter: 0.4)
+    let voice = FakeVoice()
+    let source = ManualSource()
+    let session = ExploreSession(content: content, voice: voice, alert: FakeAlert(), source: source, timing: quick)
+    let gone = content.pois.first { $0.arrival == .gone }!
+    session.start()
+    source.onLocation?(gone.coordinate)
+    await reachQuestion(session, "question")
+    session.tellMeMore()
+    await waitFor("finished") { session.phase == .finished }
+    let spokenAtEnd = voice.spoken.count
+    await waitFor("auto-continue", timeout: 3) { session.phase == .exploring }
+    check(voice.spoken.count == spokenAtEnd, "with no tap after the story, Stroll moves on by itself, silently")
+    check(session.visits.last?.outcome == .found, "a place left by auto-continue still counts as found")
+    session.end(); session.reset()
+
+    // Read switch mid-story: the rest shows at once, no more sound; Listen brings the voice back.
+    session.start()
+    source.onLocation?(gone.coordinate)
+    await reachQuestion(session, "question again")
+    session.tellMeMore()
+    await waitFor("story playing") { session.phase == .story && session.speaking != nil }
+    session.handle(.readMode)
+    await waitFor("story shown at once", timeout: 1) { session.phase == .finished }
+    check(session.reading && session.mirrorState.reading, "Read switches to text mid-story, and the watch follows")
+    try? await Task.sleep(nanoseconds: 700_000_000)
+    check(session.phase == .finished, "no auto-continue in Read mode")
+    session.handle(.voiceOn)
+    check(!session.reading, "Listen switches the voice back on")
+    check(session.canContinueListening && session.mirrorState.canContinueListening, "back on Listen, Continue listening is offered")
+    let before = voice.spoken.count
+    session.handle(.continueListening)
+    await waitFor("story played on") { session.phase == .finished && voice.spoken.count > before }
+    check(!session.canContinueListening, "Continue listening plays on from where Read started")
+    session.end(); session.reset()
+
+    // Speed: the watch sets it, and is told which one is on.
+    let saved = UserDefaults.standard.object(forKey: GuideSpeed.key)
+    session.handle(.speedFast)
+    check(GuideSpeed.current == 1.25 && session.mirrorState.speed == 1.25, "the watch can set the voice speed")
+    session.handle(.speedNormal)
+    check(GuideSpeed.current == 1, "back to 1×")
+    if let saved { UserDefaults.standard.set(saved, forKey: GuideSpeed.key) } else { UserDefaults.standard.removeObject(forKey: GuideSpeed.key) }
 }

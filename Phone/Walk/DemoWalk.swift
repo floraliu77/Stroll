@@ -30,6 +30,8 @@ enum POIDetector {
 @MainActor
 final class DemoWalk: LocationSource {
     var onLocation: (@MainActor (StrollContent.Coordinate) -> Void)?
+    /// Its own countdown spaces the places, so no quiet gap is added after each stop.
+    var spacesArrivals: Bool { true }
 
     /// Its own list, for exploring freely.
     private let ownStops: [StrollContent.Coordinate]

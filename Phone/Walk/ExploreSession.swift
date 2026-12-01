@@ -41,10 +41,14 @@ protocol LocationSource: AnyObject {
     /// A set walk's stops, in order, or nil for exploring freely. Called before `start()`.
     /// The demo walk visits these instead of its own list; real location doesn't need them.
     func follow(_ stops: [StrollContent.Coordinate]?)
+    /// True when the source already waits between places itself (the demo walk's countdown), so
+    /// the session's quiet gap after a stop isn't added on top.
+    var spacesArrivals: Bool { get }
 }
 
 extension LocationSource {
     func follow(_ stops: [StrollContent.Coordinate]?) {}
+    var spacesArrivals: Bool { false }
 }
 
 /// An exploring session on the phone: the phone leads, playing narration through whatever
@@ -83,6 +87,9 @@ final class ExploreSession: ObservableObject {
         var giveUpAfter = 20.0
         /// "here" places: the pause between the locate line and the question.
         var herePause = 3.0
+        /// After the story, with no Keep exploring tap for this long, Stroll moves on by itself
+        /// (silently). Not in Read mode, where people read at their own speed.
+        var autoContinueAfter = 15.0
     }
 
     @Published private(set) var phase: Phase = .idle
@@ -96,6 +103,9 @@ final class ExploreSession: ObservableObject {
     /// With VoiceOver on, the stop sheet keeps VoiceOver from reading the same words over it.
     @Published private(set) var narrating = false
     @Published private(set) var visits: [Visit] = []
+    /// Switched to Read mid-story: the story line (0 = the reveal) that was being said, so
+    /// Continue listening can pick up there after switching back to Listen.
+    @Published private(set) var resumeLine: Int?
     /// "find" places: Help me find it was played (it's offered once).
     @Published private(set) var helpGiven = false
     /// The set walk being followed, or nil while exploring freely.
@@ -133,6 +143,10 @@ final class ExploreSession: ObservableObject {
     var category: StrollContent.Category? { poi.flatMap { content.category($0.category) } }
     var showsStop: Bool { [.preview, .locating, .prompt, .story, .finished, .skipping].contains(phase) }
     /// Help me find it can be offered: waiting for Found it, the place has a help line, not used yet.
+    /// After Read → Listen mid-story: offer Continue listening.
+    var canContinueListening: Bool {
+        !reading && resumeLine != nil && (phase == .story || phase == .finished)
+    }
     var canHelp: Bool { phase == .locating && poi?.findHelp != nil && !helpGiven }
     /// What comes before the reveal, as heard: the locate line, the help line if it was played,
     /// and the question. The transcript shows these above the story.
@@ -155,13 +169,16 @@ final class ExploreSession: ObservableObject {
         return visits.contains { $0.poiID == route.stops[index].poi && $0.outcome == .found }
     }
     var secondsUntilNext: Double? { phase == .exploring && !paused ? source.secondsUntilNext : nil }
+    /// Places come from the scripted demo walk, not real location.
+    var isDemo: Bool { source is DemoWalk }
     /// What the watch shows.
     var mirrorState: MirrorState {
         MirrorState(phase: phase, poiID: poi?.id, paused: paused, foundCount: foundCount, everythingVisited: everythingVisited,
                     walkID: route?.id, stopIndex: route == nil ? nil : stopIndex,
                     reading: reading,
                     askingHowToListen: listenQuestion != nil, waitingForHeadphones: waitingForHeadphones != nil,
-                    offeringVoice: offeringVoice, helpGiven: phase == .locating && !canHelp)
+                    offeringVoice: offeringVoice, helpGiven: phase == .locating && !canHelp,
+                    speed: GuideSpeed.current, canContinueListening: canContinueListening)
     }
 
     private let voice: GuideVoice
@@ -255,6 +272,40 @@ final class ExploreSession: ObservableObject {
     func turnOnVoice() {
         offeringVoice = false
         reading = false
+    }
+
+    /// The Listen / Read switch, during a walk: no sound from now on, the whole text shows at
+    /// once. The line being said stops; what's left of this place appears as text.
+    func useReadMode() {
+        guard phase != .idle, phase != .ended, !reading else { return }
+        offeringVoice = false
+        if phase == .story {   // remember the line being said, for Continue listening
+            let said = speaking ?? transcript.count
+            resumeLine = max(0, said - introLines.count)
+        }
+        reading = true
+        if phase == .finished {
+            cancelRun()   // no auto-continue in Read mode: they read at their own speed
+        } else {
+            voice.stop()   // the current line ends now; the rest of the sequence shows at once
+        }
+    }
+
+    /// After Read → Listen: the story plays on from the line that was being said when Read
+    /// mode started (the lines before it stay on screen).
+    func continueListening() {
+        guard canContinueListening, let poi, let start = resumeLine else { return }
+        resumeLine = nil
+        let lines = [poi.reveal.narration] + poi.story.map(\.narration)
+        run { [self] in try await playStory(lines, from: min(start, lines.count - 1)) }
+    }
+
+    /// The voice's speed, from the story sheet or the watch. Global and remembered; the phone's
+    /// player picks it up at once.
+    func setSpeed(_ speed: Double) {
+        guard GuideSpeed.choices.contains(speed), speed != GuideSpeed.current else { return }
+        objectWillChange.send()   // the watch is sent the new speed
+        UserDefaults.standard.set(speed, forKey: GuideSpeed.key)
     }
 
     /// "Turn on voice?" → no, keep reading.
@@ -359,6 +410,7 @@ final class ExploreSession: ObservableObject {
                 for line in introLines { try await say(line) }
             }
         case .story, .finished:
+            resumeLine = nil
             let lines = [poi.reveal.narration] + poi.story.map(\.narration)
             run { [self] in try await playStory(lines) }
         default:
@@ -416,6 +468,11 @@ final class ExploreSession: ObservableObject {
         case .listenOutLoud: answer(.outLoud)
         case .cancelStart: if listenQuestion != nil { answer(.cancel) } else { cancelWaiting() }
         case .voiceOn: turnOnVoice()
+        case .readMode: useReadMode()
+        case .continueListening: continueListening()
+        case .speedSlow: setSpeed(0.75)
+        case .speedNormal: setSpeed(1)
+        case .speedFast: setSpeed(1.25)
         case .keepReading: keepReading()
         case .tellMeMore: tellMeMore()
         case .skip: skip()
@@ -525,10 +582,12 @@ final class ExploreSession: ObservableObject {
         try await say(content.lines.checkpoint.narration)
         guard !reading else { return }
         try await pausableSleep(timing.nudgeAfter)
+        guard !reading else { return }   // switched to Read mode while waiting: no timers
         // Mention the clue only while there's one left to give.
         let clueLeft = poi?.findHelp != nil && !helpGiven
         try await say((clueLeft ? content.lines.nudge : content.lines.nudgeNoHelp).narration)
         try await pausableSleep(timing.giveUpAfter)
+        guard !reading else { return }
         record(.skipped)
         phase = .skipping
         try await say(content.lines.giveUp.narration)
@@ -537,16 +596,21 @@ final class ExploreSession: ObservableObject {
 
     // MARK: Sequences
 
-    private func playStory(_ lines: [Narration]) async throws {
+    private func playStory(_ lines: [Narration], from start: Int = 0) async throws {
         phase = .story
-        transcript = introLines
-        for (k, line) in lines.enumerated() {
-            if k > 0, !reading { try await pausableSleep(timing.betweenLines) }
-            try await say(line)
+        transcript = introLines + lines.prefix(start)   // resuming: what was already read stays
+        for k in start..<lines.count {
+            if k > start, !reading { try await pausableSleep(timing.betweenLines) }
+            try await say(lines[k])
         }
         speaking = nil
         phase = .finished   // the next countdown starts when they tap Keep exploring
         voice.placeDone()   // music can come back while Keep exploring waits
+        // Nobody tapped Keep exploring (phone in a pocket): move on by itself, silently. Any tap
+        // (Keep exploring, Replay) replaces this sequence; Pause freezes the wait.
+        guard !reading else { return }
+        try await pausableSleep(timing.autoContinueAfter)
+        backToExploring()
     }
 
     private func backToExploring() {
@@ -576,7 +640,7 @@ final class ExploreSession: ObservableObject {
     /// The quiet gap after a stop. When it ends, the latest position is checked again.
     private func startQuiet() {
         cancelQuiet()
-        guard timing.quietAfterStop > 0 else {
+        guard timing.quietAfterStop > 0, !source.spacesArrivals else {
             arrivePending()
             return
         }
@@ -604,6 +668,7 @@ final class ExploreSession: ObservableObject {
     private func clearStop() {
         pending = nil
         helpGiven = false
+        resumeLine = nil
         poi = nil
         transcript = []
         speaking = nil

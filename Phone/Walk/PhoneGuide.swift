@@ -33,6 +33,10 @@ final class AudioGuide: NSObject, GuideVoice, AVAudioPlayerDelegate, AVSpeechSyn
             guard type == .began else { return }
             Task { @MainActor in self?.interrupted() }
         })
+        // The speed changed (story sheet): the clip playing now speeds up or slows down at once.
+        observers.append(center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.player?.rate = Float(GuideSpeed.current) }
+        })
         // Headphones disconnected: pause rather than carry on out loud.
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
@@ -58,6 +62,8 @@ final class AudioGuide: NSObject, GuideVoice, AVAudioPlayerDelegate, AVSpeechSyn
             return
         }
         next.delegate = self
+        next.enableRate = true
+        next.rate = Float(GuideSpeed.current)
         player = next
         await withCheckedContinuation { c in
             continuation = c
@@ -68,7 +74,9 @@ final class AudioGuide: NSObject, GuideVoice, AVAudioPlayerDelegate, AVSpeechSyn
     private func speak(_ text: String) async {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        // The iPhone voice's scale isn't linear; a gentle multiplier keeps it understandable.
+        utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate,
+                             AVSpeechUtteranceDefaultSpeechRate * Float(0.5 + GuideSpeed.current * 0.5))
         utterance.postUtteranceDelay = 0.1
         self.utterance = utterance
         await withCheckedContinuation { c in

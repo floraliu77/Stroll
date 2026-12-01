@@ -3493,12 +3493,12 @@
       "song-to-nature",
       "forbes-wall"
     ],
-    "firstBuzzSeconds": 20,
+    "firstBuzzSeconds": 10,
     "gapSeconds": {
-      "min": 30,
-      "max": 60
+      "min": 10,
+      "max": 10
     },
-    "walkGapSeconds": 30
+    "walkGapSeconds": 10
   },
   "walks": [
     {

@@ -242,7 +242,47 @@ private struct StoryScreen: View {
         SpotScreen {
             POIPhoto(controls: [.replay, .pause])
             if mirror.state.reading { ReadText(lines: mirror.storyText) } else { ListeningDots() }
+            if !mirror.state.reading { SpeedButtons() }
+            if mirror.state.canContinueListening {
+                PrimaryButton("Continue listening") { mirror.send(.continueListening) }
+            }
             SecondaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            ListenReadButton()
+        }
+    }
+}
+
+/// The Listen / Read switch, as on the phone.
+private struct ListenReadButton: View {
+    @EnvironmentObject private var mirror: MirrorModel
+
+    var body: some View {
+        SecondaryButton(mirror.state.reading ? "Listen instead" : "Read instead") {
+            mirror.send(mirror.state.reading ? .voiceOn : .readMode)
+        }
+    }
+}
+
+/// 0.75× | 1× | 1.25×, the current one highlighted: one tap changes the phone's voice speed.
+private struct SpeedButtons: View {
+    @EnvironmentObject private var mirror: MirrorModel
+    private let options: [(Double, String, WatchAction)] = [(0.75, "0.75×", .speedSlow), (1, "1×", .speedNormal), (1.25, "1.25×", .speedFast)]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options, id: \.0) { speed, label, action in
+                let on = mirror.state.speed == speed
+                Button { mirror.send(action) } label: {
+                    Text(label)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(on ? Color.black : Color.white)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .background(on ? Color.green : Color.white.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Voice speed \(label)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
     }
 }
@@ -254,7 +294,13 @@ private struct FinishedScreen: View {
         SpotScreen {
             POIPhoto(controls: [.replay])
             ReadText(lines: mirror.storyText)
-            PrimaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            if mirror.state.canContinueListening {
+                PrimaryButton("Continue listening") { mirror.send(.continueListening) }
+                SecondaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            } else {
+                PrimaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            }
+            ListenReadButton()
         }
     }
 }

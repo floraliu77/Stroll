@@ -34,6 +34,8 @@ struct WalkInProgressView: View {
                             .accessibilityHidden(session.showsStop)
                     }
                 }
+                // Demo mode, walking to the next stop: "Taking a stroll…" over the route map.
+                .overlay { DemoStrollCard().padding(.bottom, panelHeight) }
                 .modifier(ListeningPrompts(place: .walk))
                 .sheet(isPresented: .constant(session.showsStop)) {
                     StopSheet(collapsedHeight: panelHeight)

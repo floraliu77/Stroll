@@ -141,6 +141,8 @@ struct ExploreView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelTop = $0 }
                 }
             }
+            // Demo mode, between places: "Taking a stroll…" in the open part of the map.
+            .overlay { DemoStrollCard().padding(.bottom, bottomMargin) }
             .onAppear { heading.start() }
             .onDisappear { heading.stop() }
             .onChange(of: session.phase) { _, phase in
