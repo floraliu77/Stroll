@@ -94,6 +94,7 @@ struct WalksMapScreen: View {
                     if let walk = selected {
                         WalkMapCard(walk: walk, start: { start(walk) }, seeStops: { openDetail(walk.id) },
                                     close: { select(nil) })
+                            .transaction(value: walk.id) { $0.animation = nil; $0.disablesAnimations = true }   // switch instantly
                             .padding(.bottom, tabBarInset)   // above the floating tab bar
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {

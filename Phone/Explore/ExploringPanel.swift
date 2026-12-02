@@ -5,6 +5,7 @@ import SwiftUI
 /// to be matched to Figma.
 struct ExploringPanel: View {
     @EnvironmentObject private var session: ExploreSession
+    @EnvironmentObject private var liveLocation: LiveLocationSource
     @State private var confirmingEnd = false
     /// Height of this panel from its top edge to the bottom of the screen: the story sheet slides
     /// down to exactly this, so it covers the panel instead of sinking below it.
@@ -54,6 +55,12 @@ struct ExploringPanel: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.strollMuted)
                     .multilineTextAlignment(.center)
+                if let nearest = nearestText {
+                    Label(nearest, systemImage: "location.north.line")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.strollInk)
+                        .padding(.top, 2)
+                }
                 if !session.visits.isEmpty {
                     Text(foundText)
                         .font(.footnote.weight(.semibold))
@@ -90,6 +97,20 @@ struct ExploringPanel: View {
             return "That's every point of interest nearby. Tap End when you're done."
         }
         return "Wander anywhere. Your phone will buzz when you're near a point of interest."
+    }
+
+    /// Real location only: how far the nearest place still to come is, e.g. "Nearest place:
+    /// 400 ft · about 2 min walk", in the phone's usual units. Updates as the walker moves. (Demo
+    /// mode has its own countdown card.)
+    private var nearestText: String? {
+        guard !session.isDemo, session.phase == .exploring, liveLocation.status == .tracking,
+              let fix = liveLocation.lastFix else { return nil }
+        let remaining = session.content.pois.filter { !session.arrivedIDs.contains($0.id) }
+        guard let meters = remaining.map({ StrollContent.Route.distance(fix.coordinate, $0.coordinate) }).min() else { return nil }
+        let distance = Measurement(value: meters, unit: UnitLength.meters)
+            .formatted(.measurement(width: .abbreviated, usage: .road))
+        let minutes = max(1, Int((meters / StrollContent.Route.metersPerMinute).rounded(.up)))
+        return "Nearest place: \(distance) · about \(minutes) min walk"
     }
 
     private var foundText: String {

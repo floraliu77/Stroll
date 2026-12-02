@@ -47,9 +47,11 @@ struct StrollApp: App {
         }
     }
 
-    /// Points the session at the demo walk or the phone's real position. Developer tools only
-    /// lets the mode change before a walk starts.
+    /// Points the session at the demo walk or the phone's real position. Changed during a walk
+    /// (or on "Walk complete"), the walk ends first, back to the map, since the source can only
+    /// change between walks.
     private func useWalkMode() {
+        if session.phase != .idle { session.reset() }
         switch walkMode {
         case .real:
             session.useSource(liveLocation)

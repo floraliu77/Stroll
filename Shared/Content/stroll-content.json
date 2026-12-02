@@ -3482,28 +3482,28 @@
       "arrival": "here",
       "locate": {
         "text": "You're in Newell-Simon Hall, home to Carnegie Mellon's Human-Computer Interaction Institute and Robotics Institute.",
-        "audio": null
+        "audio": "newell-simon-hall-locate"
       },
       "question": {
         "text": "The building is named for Allen Newell and Herbert Simon. In January 1956, Simon told his students what they'd invented over Christmas. What do you think it was?",
-        "audio": null
+        "audio": "newell-simon-hall-question"
       },
       "reveal": {
         "text": "A thinking machine. That's how Simon described their program, the Logic Theorist.",
-        "audio": null
+        "audio": "newell-simon-hall-reveal"
       },
       "story": [
         {
           "text": "They designed it with Cliff Shaw of the RAND Corporation. It could discover proofs for theorems.",
-          "audio": null
+          "audio": "newell-simon-hall-story1"
         },
         {
           "text": "In 1975, Newell and Simon won the Turing Award for their work in artificial intelligence. Three years later, Simon won the Nobel Prize in Economics.",
-          "audio": null
+          "audio": "newell-simon-hall-story2"
         },
         {
           "text": "This building was built on top of two older ones that came from the U.S. Bureau of Mines.",
-          "audio": null
+          "audio": "newell-simon-hall-story3"
         }
       ],
       "skipLine": {
@@ -3542,32 +3542,32 @@
       "arrival": "find",
       "locate": {
         "text": "Past the Newell Garden, a dark, angular building has scattered windows and upper floors that jut out over slim columns.",
-        "audio": null
+        "audio": "gates-hillman-centers-locate"
       },
       "question": {
         "text": "It catches about 500,000 gallons of rain and snow every year. What do you think the water is used for?",
-        "audio": null
+        "audio": "gates-hillman-centers-question"
       },
       "findHelp": {
         "text": "Keep following the path past the garden. It's the building covered in dark metal.",
-        "audio": null
+        "audio": "gates-hillman-centers-help"
       },
       "reveal": {
         "text": "Flushing toilets. The water is kept in a cistern and reused.",
-        "audio": null
+        "audio": "gates-hillman-centers-reveal"
       },
       "story": [
         {
           "text": "It opened in 2009 and was designed by Mack Scogin Merrill Elam Architects, of Atlanta. Its walls are covered in zinc.",
-          "audio": null
+          "audio": "gates-hillman-centers-story1"
         },
         {
           "text": "A footbridge joins it to the arts building. It's named for Randy Pausch, the computer science professor known for his Last Lecture.",
-          "audio": null
+          "audio": "gates-hillman-centers-story2"
         },
         {
           "text": "The bridge has penguin cutouts and more than 7,000 LED lights. Pausch gave a First Penguin award to the students who took the biggest risk.",
-          "audio": null
+          "audio": "gates-hillman-centers-story3"
         }
       ],
       "skipLine": {
@@ -3616,7 +3616,47 @@
       "mellon-columns",
       "dippy",
       "song-to-nature",
-      "forbes-wall"
+      "forbes-wall",
+      "schenley-park-casino",
+      "the-hiker",
+      "christopher-lyman-magee-memorial",
+      "main-branch-of-the-carnegie-library-of-pittsburgh",
+      "carnegie-institute-and-library",
+      "bellefield-boiler-plant",
+      "schenley-bridge",
+      "junction-hollow",
+      "newell-simon-hall",
+      "gates-hillman-centers",
+      "main-building-u-s-bureau-of-mines",
+      "fairfax-apartments",
+      "st-paul-cathedral",
+      "pittsburgh-chinese-church",
+      "first-baptist-church",
+      "schenley-farms-historic-district",
+      "syria-mosque",
+      "pittsburgh-athletic-association",
+      "soldiers-and-sailors-memorial-hall-and-museum",
+      "allen-hall",
+      "pitt-stadium",
+      "salk-hall",
+      "cathedral-of-learning",
+      "stephen-foster-memorial",
+      "log-cabin",
+      "heinz-chapel",
+      "bellefield-hall",
+      "st-nicholas-cathedral",
+      "church-of-the-ascension",
+      "rodef-shalom-temple",
+      "moreland-hoffstot-house",
+      "mccook-family-estate",
+      "shadyside-presbyterian-church",
+      "bindley-hardware-company-building",
+      "flagstaff-hill",
+      "phipps-conservatory-and-botanical-gardens",
+      "panther-hollow-bridge",
+      "westinghouse-memorial",
+      "neill-log-house",
+      "oakland-square-historic-district"
     ],
     "firstBuzzSeconds": 10,
     "gapSeconds": {
@@ -4051,7 +4091,7 @@
           "street": "Past the Newell Garden",
           "cue": {
             "text": "Leave by the main door and turn right, past the Newell Garden.",
-            "audio": null
+            "audio": "cmu-demo-cue2-sky"
           }
         }
       ]

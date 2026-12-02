@@ -11,6 +11,8 @@ struct ExploreView: View {
     /// Starts on the participant's location; until it's known (or without permission), central Oakland.
     @State private var position: MapCameraPosition = .userLocation(fallback: .region(ExploreView.oakland))
     @State private var showingSettings = false
+    /// The area dropdown under the pill is open.
+    @State private var showingAreas = false
     /// Only reads the last known position (Setup asks for location permission).
     @State private var location = CLLocationManager()
     /// The map has been set to street level around the participant (once per "show my location").
@@ -130,6 +132,9 @@ struct ExploreView: View {
                         // A set walk has its own full-screen view (WalkInProgressView), over this one.
                         if let poi = selectedPOI, session.phase == .idle {
                             PlaceCard(poi: poi) { withAnimation(.snappy) { selectedID = nil } }
+                                // Switching pins: the new name, photo and details appear at once,
+                                // with nothing fading or sliding inside the card.
+                                .transaction(value: poi.id) { $0.animation = nil; $0.disablesAnimations = true }
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         } else if session.phase == .idle || session.route != nil {
                             startPanel
@@ -234,16 +239,7 @@ struct ExploreView: View {
     /// The pill names the area on the map; tapping it lists the areas Stroll covers. A list rather
     /// than a search field while there are only a few.
     private var areaPicker: some View {
-        Menu {
-            Button { showNearMe() } label: { Label("Near me", systemImage: "location.fill") }
-            Section("Areas") {
-                ForEach(content.areas) { area in
-                    Button { show(area) } label: {
-                        if area == shownArea { Label(area.name, systemImage: "checkmark") } else { Text(area.name) }
-                    }
-                }
-            }
-        } label: {
+        Button { showingAreas = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "location").foregroundStyle(Color.strollGreen)
                 Text(shownArea?.name ?? "Choose an area").foregroundStyle(Color.strollInk)
@@ -256,8 +252,53 @@ struct ExploreView: View {
             .background(.white, in: Capsule())
             .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Area: \(shownArea?.name ?? "none")")
         .accessibilityHint("Shows the areas you can explore")
+        // Our own dropdown rather than the system menu, whose fixed width wrapped every name
+        // onto two lines.
+        .popover(isPresented: $showingAreas, arrowEdge: .top) {
+            areaList.presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var areaList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            areaRow("Near me", symbol: "location.fill", selected: false) { showNearMe() }
+            Divider()
+            Text("Areas")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.strollMuted)
+                .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(content.areas) { area in
+                areaRow(area.name, symbol: nil, selected: area == shownArea) { show(area) }
+            }
+        }
+        .padding(.vertical, 6)
+        .frame(width: 290)
+        .background(Color.strollPaper)
+    }
+
+    private func areaRow(_ title: String, symbol: String?, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            showingAreas = false
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                if let symbol { Image(systemName: symbol).foregroundStyle(Color.strollGreen).frame(width: 20) }
+                Text(title)
+                    .foregroundStyle(Color.strollInk)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if selected { Image(systemName: "checkmark").foregroundStyle(Color.strollGreen) }
+            }
+            .font(.body)
+            .padding(.horizontal, 16).frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: Bottom: Start Exploring panel (the locate button sits above it, in body)

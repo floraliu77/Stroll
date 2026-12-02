@@ -169,6 +169,8 @@ final class ExploreSession: ObservableObject {
         return visits.contains { $0.poiID == route.stops[index].poi && $0.outcome == .found }
     }
     var secondsUntilNext: Double? { phase == .exploring && !paused ? source.secondsUntilNext : nil }
+    /// Places that already came up this session (they won't again).
+    var arrivedIDs: Set<String> { arrived }
     /// Places come from the scripted demo walk, not real location.
     var isDemo: Bool { source is DemoWalk }
     /// What the watch shows.

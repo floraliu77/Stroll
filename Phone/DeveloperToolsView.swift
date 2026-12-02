@@ -35,8 +35,7 @@ struct DeveloperToolsView: View {
                     Picker("Walk mode", selection: $walkMode) {
                         ForEach(WalkMode.allCases) { Text($0.title).tag($0) }
                     }
-                    .pickerStyle(.segmented)
-                    .disabled(session.phase != .idle)
+                    .pickerStyle(.segmented)   // always changeable; mid-walk it ends the walk first
                 } header: {
                     Text("Walk mode").foregroundStyle(Color.devSecondary)
                 } footer: {
@@ -139,7 +138,7 @@ struct DeveloperToolsView: View {
         let about = walkMode == .demo
             ? "Places come up on a timer, wherever you are. Use it indoors and for demos."
             : "Places come up when you walk within their trigger radius. Start the walk with Stroll open on your phone; it keeps going with the phone locked."
-        return session.phase == .idle ? about : about + " End the walk to change the mode."
+        return session.phase == .idle ? about : about + " Changing the mode now ends this walk."
     }
 
     @ViewBuilder

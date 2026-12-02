@@ -32,6 +32,34 @@ final class JournalStore: ObservableObject {
             case .walk(let tripID, _, _): return tripID
             }
         }
+
+        /// When it happened: the find, or a walk's latest find.
+        var date: Date {
+            switch self {
+            case .place(let entry): return entry.at
+            case .walk(_, _, let entries): return entries.map(\.at).max() ?? .distantPast
+            }
+        }
+    }
+
+    /// The items grouped by day, newest day first, for the Journal's date headers.
+    struct Day: Identifiable, Equatable {
+        let start: Date      // midnight that day
+        let items: [Item]
+        var id: Date { start }
+    }
+
+    func days(calendar: Calendar = .current) -> [Day] {
+        var result: [Day] = []
+        for item in items {   // already newest first
+            let start = calendar.startOfDay(for: item.date)
+            if let last = result.last, last.start == start {
+                result[result.count - 1] = Day(start: start, items: last.items + [item])
+            } else {
+                result.append(Day(start: start, items: [item]))
+            }
+        }
+        return result
     }
 
     var items: [Item] {

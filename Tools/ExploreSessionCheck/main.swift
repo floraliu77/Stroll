@@ -79,7 +79,7 @@ func check(_ condition: Bool, _ message: String) {
 @MainActor
 func runChecks() async {
     let content = StrollContent.shared
-    let order = content.demoWalk.order
+    let order = Array(content.demoWalk.order.prefix(4))   // the first four; the full demo runs through all of Oakland
     let voice = FakeVoice()
     let alert = FakeAlert()
     let demo = DemoWalk(stops: order.compactMap { content.poi($0)?.coordinate }, firstSeconds: 0.2, gapSeconds: 0.2...0.3)
@@ -198,6 +198,7 @@ func runChecks() async {
     await checkListening(content)
     await checkArrivalCheckpoints(content)
     await checkAutoContinueAndReadSwitch(content)
+    checkJournalDays(content)
     print("All exploring checks passed.")
 }
 
@@ -817,4 +818,22 @@ func checkAutoContinueAndReadSwitch(_ content: StrollContent) async {
     session.handle(.speedNormal)
     check(GuideSpeed.current == 1, "back to 1×")
     if let saved { UserDefaults.standard.set(saved, forKey: GuideSpeed.key) } else { UserDefaults.standard.removeObject(forKey: GuideSpeed.key) }
+}
+
+
+/// The Journal groups its cards by day (date titles), newest day first.
+@MainActor
+func checkJournalDays(_ content: StrollContent) {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("journal-days-\(UUID().uuidString).json")
+    let journal = JournalStore(url: url)
+    let today = Date(), yesterday = Date().addingTimeInterval(-86_400)
+    let a = content.pois[0].id, b = content.pois[1].id, c = content.pois[2].id
+    journal.add(poiID: a, outcome: .found, at: yesterday)
+    journal.add(poiID: b, outcome: .found, at: today)
+    journal.add(poiID: c, outcome: .skipped, at: today.addingTimeInterval(1))
+    let days = journal.days()
+    check(days.count == 2, "the Journal groups cards into one section per day")
+    check(days.first?.items.count == 2 && days.last?.items.count == 1, "today's two cards, then yesterday's one")
+    check(days.first.map { Calendar.current.isDateInToday($0.start) } == true, "the newest day comes first")
+    try? FileManager.default.removeItem(at: url)
 }

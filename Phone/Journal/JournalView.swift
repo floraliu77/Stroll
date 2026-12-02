@@ -23,8 +23,15 @@ struct JournalView: View {
                                            description: Text("Points of interest you find on a walk will appear here."))
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(journal.items) { item in
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(journal.days()) { day in
+                              // A small date title above each day's cards ("Today", "Yesterday", "Mon, Nov 24").
+                              Text(Self.dayTitle(day.start))
+                                  .font(.subheadline.weight(.semibold))
+                                  .foregroundStyle(Color.strollMuted)
+                                  .padding(.top, day.start == journal.days().first?.start ? 0 : 12)
+                                  .accessibilityAddTraits(.isHeader)
+                              ForEach(day.items) { item in
                                 switch item {
                                 case .place(let entry):
                                     placeCard(entry)
@@ -38,6 +45,7 @@ struct JournalView: View {
                                         placeCard(entry, nested: true)
                                     }
                                 }
+                              }
                             }
                         }
                         .padding(16)
@@ -68,6 +76,13 @@ struct JournalView: View {
         .environment(\.colorScheme, .light)
         .onDisappear { player.stop() }
         .onChange(of: isWalking) { _, walking in if walking { player.stop() } }
+    }
+
+    /// "Today", "Yesterday", or e.g. "Mon, Nov 24".
+    static func dayTitle(_ day: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDateInToday(day) { return "Today" }
+        if calendar.isDateInYesterday(day) { return "Yesterday" }
+        return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
     /// While a walk is going, the guide owns the audio, so Listen again waits.
