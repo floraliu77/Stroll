@@ -4,7 +4,17 @@ import WatchKit
 
 /// The wrist tap when a point of interest comes up.
 struct WatchHaptics {
-    func buzz() { WKInterfaceDevice.current().play(.notification) }
+    /// Three strong taps, half a second apart, when a place comes up. One tap was easy to miss
+    /// while walking (testing, Dec 2026). Apple fixes how hard the watch can vibrate, so a
+    /// rhythm is the way to make it stand out.
+    func buzz() {
+        Task { @MainActor in
+            for tap in 0..<3 {
+                if tap > 0 { try? await Task.sleep(nanoseconds: 500_000_000) }
+                WKInterfaceDevice.current().play(.notification)
+            }
+        }
+    }
 }
 
 /// Runs a walking workout for the length of the session. Without it, watchOS suspends
