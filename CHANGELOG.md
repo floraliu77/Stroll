@@ -36,6 +36,9 @@ Groups: **Added** (new features), **Changed** (works differently now), **Fixed**
 - Developer tools no longer reappears after bringing a place up from it.
 
 ### Content
+- **CMU demo walk.** Two new places, Newell-Simon Hall and the Gates and Hillman Centers, with
+  photos, and a two-stop set walk between them, **Newell-Simon to Gates**, for the in-person
+  demo with real location. The new lines use the iPhone voice until Sky clips are made.
 - **North Squirrel Hill drafts.** Prompts, reveals, stories and alt text for 8 places in north
   Squirrel Hill, with sources and on-site checks, plus photos for 6 of them. The 6 with photos
   are in the app, as the new map area "Squirrel Hill, Pittsburgh".
