@@ -3458,6 +3458,131 @@
       ],
       "notes": "From Mara's north Squirrel Hill drafts (docs/content-research/squirrel-hill-north-drafts.md), imported Nov 20, 2026. Pin is approximate until Mara's site visit. Close to Andrew Mellon Hall; keep one if both feel like too much Chatham.",
       "audioVoice": "not generated yet"
+    },
+    {
+      "id": "newell-simon-hall",
+      "name": "Newell-Simon Hall",
+      "category": "history",
+      "area": "oakland-pittsburgh",
+      "coordinate": {
+        "latitude": 40.443389,
+        "longitude": -79.94575
+      },
+      "address": "Newell-Simon Hall, CMU campus",
+      "coordinateStatus": "researched",
+      "triggerRadiusMeters": 40,
+      "image": "newell-simon-hall",
+      "altText": "A tall indoor atrium with a curved skylight, pale brick walls, a green-railed bridge, and tables and plants below.",
+      "photoCredit": {
+        "author": "Dllu",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "source": "https://commons.wikimedia.org/wiki/File:Newell_Simon_Hall_atrium.jpg"
+      },
+      "arrival": "here",
+      "locate": {
+        "text": "You're in Newell-Simon Hall, home to Carnegie Mellon's Human-Computer Interaction Institute and Robotics Institute.",
+        "audio": null
+      },
+      "question": {
+        "text": "The building is named for Allen Newell and Herbert Simon. In January 1956, Simon told his students what they'd invented over Christmas. What do you think it was?",
+        "audio": null
+      },
+      "reveal": {
+        "text": "A thinking machine. That's how Simon described their program, the Logic Theorist.",
+        "audio": null
+      },
+      "story": [
+        {
+          "text": "They designed it with Cliff Shaw of the RAND Corporation. It could discover proofs for theorems.",
+          "audio": null
+        },
+        {
+          "text": "In 1975, Newell and Simon won the Turing Award for their work in artificial intelligence. Three years later, Simon won the Nobel Prize in Economics.",
+          "audio": null
+        },
+        {
+          "text": "This building was built on top of two older ones that came from the U.S. Bureau of Mines.",
+          "audio": null
+        }
+      ],
+      "skipLine": {
+        "text": "Alright, got it. Moving on.",
+        "audio": "skip-sky"
+      },
+      "reviewStatus": "needs-review",
+      "sources": [
+        "https://magazine.cs.cmu.edu/ai-trailblazers",
+        "https://www.cs.cmu.edu/link/institutional-memories",
+        "https://en.wikipedia.org/wiki/Newell_Simon_Hall"
+      ],
+      "notes": "Demo place, Dec 3, 2026. Pin is the demo room.",
+      "audioVoice": "not generated yet"
+    },
+    {
+      "id": "gates-hillman-centers",
+      "name": "Gates and Hillman Centers",
+      "category": "architecture",
+      "area": "oakland-pittsburgh",
+      "coordinate": {
+        "latitude": 40.443659,
+        "longitude": -79.944829
+      },
+      "address": "Gates and Hillman Centers, CMU campus",
+      "coordinateStatus": "researched",
+      "triggerRadiusMeters": 25,
+      "image": "gates-hillman-centers",
+      "altText": "A dark, angular building with scattered windows, its upper floors jutting out over slim columns.",
+      "photoCredit": {
+        "author": "Dllu",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "source": "https://commons.wikimedia.org/wiki/File:Carnegie_Mellon_University_Gates_Hillman_Complex_west_side_2.jpg"
+      },
+      "arrival": "find",
+      "locate": {
+        "text": "Past the Newell Garden, a dark, angular building has scattered windows and upper floors that jut out over slim columns.",
+        "audio": null
+      },
+      "question": {
+        "text": "It catches about 500,000 gallons of rain and snow every year. What do you think the water is used for?",
+        "audio": null
+      },
+      "findHelp": {
+        "text": "Keep following the path past the garden. It's the building covered in dark metal.",
+        "audio": null
+      },
+      "reveal": {
+        "text": "Flushing toilets. The water is kept in a cistern and reused.",
+        "audio": null
+      },
+      "story": [
+        {
+          "text": "It opened in 2009 and was designed by Mack Scogin Merrill Elam Architects, of Atlanta. Its walls are covered in zinc.",
+          "audio": null
+        },
+        {
+          "text": "A footbridge joins it to the arts building. It's named for Randy Pausch, the computer science professor known for his Last Lecture.",
+          "audio": null
+        },
+        {
+          "text": "The bridge has penguin cutouts and more than 7,000 LED lights. Pausch gave a First Penguin award to the students who took the biggest risk.",
+          "audio": null
+        }
+      ],
+      "skipLine": {
+        "text": "Alright, got it. Moving on.",
+        "audio": "skip-sky"
+      },
+      "reviewStatus": "needs-review",
+      "sources": [
+        "https://www.cmu.edu/cdfd/buildings/gates-hillman/index.html",
+        "https://www.architecturalrecord.com/articles/5779-gates-and-hillman-centers",
+        "https://www.cmu.edu/homepage/creativity/2009/fall/lighting-the-way.shtml",
+        "https://www.cmu.edu/randyslecture/bridge.html"
+      ],
+      "notes": "Demo place, Dec 3, 2026. Pin is the Gates entrance nearest the Newell Garden path (OpenStreetMap).",
+      "audioVoice": "not generated yet"
     }
   ],
   "lines": {
@@ -3873,6 +3998,60 @@
           "cue": {
             "text": "Head west along Forbes, then turn right up Bellefield Avenue.",
             "audio": "steeples-cue4-sky"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cmu-demo",
+      "title": "Newell-Simon to Gates",
+      "summary": "A short walk across Carnegie Mellon's computer science corner.",
+      "cover": "gates-hillman-centers",
+      "path": [
+        {
+          "latitude": 40.443389,
+          "longitude": -79.94575
+        },
+        {
+          "latitude": 40.443578,
+          "longitude": -79.945561
+        },
+        {
+          "latitude": 40.443722,
+          "longitude": -79.945514
+        },
+        {
+          "latitude": 40.443695,
+          "longitude": -79.945313
+        },
+        {
+          "latitude": 40.443614,
+          "longitude": -79.945112
+        },
+        {
+          "latitude": 40.443605,
+          "longitude": -79.944994
+        },
+        {
+          "latitude": 40.44365,
+          "longitude": -79.944876
+        },
+        {
+          "latitude": 40.443659,
+          "longitude": -79.944829
+        }
+      ],
+      "stops": [
+        {
+          "poi": "newell-simon-hall",
+          "street": "Hamerschlag Dr"
+        },
+        {
+          "poi": "gates-hillman-centers",
+          "street": "Past the Newell Garden",
+          "cue": {
+            "text": "Leave by the main door and turn right, past the Newell Garden.",
+            "audio": null
           }
         }
       ]
