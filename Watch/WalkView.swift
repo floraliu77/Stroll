@@ -25,6 +25,7 @@ struct WalkView: View {
                 case .exploring:
                     if mirror.route != nil { NextStopScreen() } else { ExploringScreen() }
                 case .preview: PreviewScreen()
+                case .locating: LocatingScreen()
                 case .prompt: PromptScreen()
                 case .story: StoryScreen()
                 case .finished: FinishedScreen()
@@ -197,13 +198,37 @@ private struct PreviewScreen: View {
     }
 }
 
-private struct PromptScreen: View {
+/// "find" places: where it is, then one large Found it, with Help (once) and Skip below.
+private struct LocatingScreen: View {
     @EnvironmentObject private var mirror: MirrorModel
 
     var body: some View {
         SpotScreen {
             POIPhoto(controls: [.replay, .pause])
-            ReadText(lines: mirror.poi.map { [$0.prompt.text] } ?? [])
+            ReadText(lines: mirror.poi.map { [$0.locate.text] } ?? [])
+            PrimaryButton("Found it") { mirror.send(.foundIt) }
+            if !mirror.state.helpGiven {
+                SecondaryButton("Help me find it") { mirror.send(.helpMeFind) }
+            }
+            SecondaryButton("Skip") { mirror.send(.skip) }
+        }
+    }
+}
+
+private struct PromptScreen: View {
+    @EnvironmentObject private var mirror: MirrorModel
+
+    /// The question; at "here" and "gone" places, where there was no Found it step, the locate
+    /// line above it too.
+    private var lines: [String] {
+        guard let poi = mirror.poi else { return [] }
+        return poi.arrival == .find ? [poi.question.text] : [poi.locate.text, poi.question.text]
+    }
+
+    var body: some View {
+        SpotScreen {
+            POIPhoto(controls: [.replay, .pause])
+            ReadText(lines: lines)
             PrimaryButton("Tell me more") { mirror.send(.tellMeMore) }
             SecondaryButton("Skip") { mirror.send(.skip) }
         }
@@ -217,7 +242,47 @@ private struct StoryScreen: View {
         SpotScreen {
             POIPhoto(controls: [.replay, .pause])
             if mirror.state.reading { ReadText(lines: mirror.storyText) } else { ListeningDots() }
+            if !mirror.state.reading { SpeedButtons() }
+            if mirror.state.canContinueListening {
+                PrimaryButton("Continue listening") { mirror.send(.continueListening) }
+            }
             SecondaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            ListenReadButton()
+        }
+    }
+}
+
+/// The Listen / Read switch, as on the phone.
+private struct ListenReadButton: View {
+    @EnvironmentObject private var mirror: MirrorModel
+
+    var body: some View {
+        SecondaryButton(mirror.state.reading ? "Listen instead" : "Read instead") {
+            mirror.send(mirror.state.reading ? .voiceOn : .readMode)
+        }
+    }
+}
+
+/// 0.75× | 1× | 1.25×, the current one highlighted: one tap changes the phone's voice speed.
+private struct SpeedButtons: View {
+    @EnvironmentObject private var mirror: MirrorModel
+    private let options: [(Double, String, WatchAction)] = [(0.75, "0.75×", .speedSlow), (1, "1×", .speedNormal), (1.25, "1.25×", .speedFast)]
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options, id: \.0) { speed, label, action in
+                let on = mirror.state.speed == speed
+                Button { mirror.send(action) } label: {
+                    Text(label)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(on ? Color.black : Color.white)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .background(on ? Color.green : Color.white.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Voice speed \(label)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
         }
     }
 }
@@ -229,7 +294,13 @@ private struct FinishedScreen: View {
         SpotScreen {
             POIPhoto(controls: [.replay])
             ReadText(lines: mirror.storyText)
-            PrimaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            if mirror.state.canContinueListening {
+                PrimaryButton("Continue listening") { mirror.send(.continueListening) }
+                SecondaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            } else {
+                PrimaryButton(mirror.continueTitle) { mirror.send(.keepExploring) }
+            }
+            ListenReadButton()
         }
     }
 }
@@ -308,11 +379,7 @@ private struct POIPhoto: View {
 
     var body: some View {
         if let poi = mirror.poi {
-            Image(poi.image)
-                .resizable()
-                .scaledToFill()
-                .frame(maxWidth: .infinity)
-                .frame(height: 72)
+            FillPhoto(name: poi.image, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel(poi.altText.map { "Photo: \($0)" } ?? "Photo of a point of interest")
                 .overlay(alignment: .topLeading) {

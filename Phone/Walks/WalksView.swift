@@ -1,7 +1,8 @@
 import MapKit
 import SwiftUI
 
-/// Figma 05 "Walks": the set walks, as cards. Tapping one opens its detail (Figma 06).
+/// The Walks tab: the set walks on a map with a list sheet (WalksMapScreen, after user testing,
+/// Nov 2026). See stops opens a walk's detail (Figma 06).
 struct WalksView: View {
     /// The walk ids shown (the detail, when one is open). RootTabs hides its tab bar on the detail.
     @Binding var path: [String]
@@ -9,29 +10,7 @@ struct WalksView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Walks")
-                            .font(.largeTitle.bold())
-                            .foregroundStyle(Color.strollInk)
-                        Text("Guided routes, with stops chosen for you.")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.strollMuted)
-                    }
-                    .padding(.horizontal, 4)
-                    ForEach(content.walks) { walk in
-                        NavigationLink(value: walk.id) {
-                            WalkCard(walk: walk)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-            }
-            .background(Color.strollPaper)
+            WalksMapScreen(openDetail: { path.append($0) })
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 if let walk = content.route(id) { WalkDetailView(walk: walk) }
@@ -47,12 +26,7 @@ struct WalkCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(walk.cover)
-                .resizable()
-                .scaledToFill()
-                .frame(height: 150)
-                .frame(maxWidth: .infinity)
-                .clipped()
+            FillPhoto(name: walk.cover, height: 150)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(walk.title)
@@ -92,12 +66,7 @@ struct WalkDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Image(walk.cover)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(height: 290)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
+                FillPhoto(name: walk.cover, height: 290)
                     .overlay(alignment: .top) {
                         LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
                             .frame(height: 120)
@@ -231,6 +200,8 @@ struct RouteMap: View {
     var found: (Int) -> Bool = { _ in false }
     @Binding var position: MapCameraPosition
     private let content = StrollContent.shared
+    /// The compass, for the cone on the walker's dot (only on the interactive map, during a walk).
+    @StateObject private var heading = HeadingSource()
 
     init(walk: StrollContent.Route, interactive: Bool, progress: Int? = nil, found: @escaping (Int) -> Bool = { _ in false },
          position: Binding<MapCameraPosition>? = nil) {
@@ -242,7 +213,8 @@ struct RouteMap: View {
     }
 
     var body: some View {
-        Map(position: $position, interactionModes: interactive ? .all : []) {
+        // North always stays up (no rotate or tilt), so the heading cone, not the map, turns.
+        Map(position: $position, interactionModes: interactive ? [.pan, .zoom] : []) {
             let split = progress.map { $0 > 0 ? walk.pathIndex(of: $0 - 1, in: content) : 0 } ?? 0
             if split > 0 {
                 MapPolyline(coordinates: walk.path[0...split].map(\.location))
@@ -260,11 +232,17 @@ struct RouteMap: View {
                     .annotationTitles(.hidden)
                 }
             }
-            if interactive { UserAnnotation() }
+            if interactive {
+                UserAnnotation(anchor: .center) {
+                    HeadingDot(degrees: heading.degrees, accuracy: heading.accuracy)
+                }
+            }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .mapControls { }
         .tint(.blue)
+        .onAppear { if interactive { heading.start() } }
+        .onDisappear { heading.stop() }
     }
 
     private func state(_ index: Int) -> StopBadge.State {
