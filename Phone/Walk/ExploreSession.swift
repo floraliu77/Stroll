@@ -86,7 +86,7 @@ final class ExploreSession: ObservableObject {
         var nudgeAfter = 20.0
         var giveUpAfter = 20.0
         /// "here" places: the pause between the locate line and the question.
-        var herePause = 3.0
+        var herePause = 1.0   // was 3 s: testers tapped Tell me more in the gap and missed the question
         /// After the story, with no Keep exploring tap for this long, Stroll moves on by itself
         /// (silently). Not in Read mode, where people read at their own speed.
         var autoContinueAfter = 15.0
@@ -180,7 +180,8 @@ final class ExploreSession: ObservableObject {
                     reading: reading,
                     askingHowToListen: listenQuestion != nil, waitingForHeadphones: waitingForHeadphones != nil,
                     offeringVoice: offeringVoice, helpGiven: phase == .locating && !canHelp,
-                    speed: GuideSpeed.current, canContinueListening: canContinueListening)
+                    speed: GuideSpeed.current, canContinueListening: canContinueListening,
+                    confirmingOutLoud: confirmingOutLoud)
     }
 
     private let voice: GuideVoice
@@ -301,6 +302,43 @@ final class ExploreSession: ObservableObject {
         let lines = [poi.reveal.narration] + poi.story.map(\.narration)
         run { [self] in try await playStory(lines, from: min(start, lines.count - 1)) }
     }
+
+    /// Read → Listen with no headphones: waiting for Play out loud or Keep reading, so the
+    /// speaker never starts by surprise (Mara, testing).
+    @Published private(set) var confirmingOutLoud = false
+
+    /// The Listen side of the switch. With headphones it switches at once; without, it asks.
+    func chooseListen() {
+        guard reading else { return }
+        if headphonesConnected {
+            turnOnVoice()
+            startListening()
+        } else {
+            confirmingOutLoud = true
+        }
+    }
+
+    /// Just switched to Listen: speak now rather than wait for the next line. Before the story,
+    /// from the beginning (the locate line, then the question or the Found it checkpoint); during
+    /// or after the story, from the line where Read mode started.
+    private func startListening() {
+        switch phase {
+        case .locating, .prompt: replay()
+        case .story, .finished: if canContinueListening { continueListening() }
+        default: break
+        }
+    }
+
+    /// "Play out loud": Listen it is, and if a story was underway it plays on from where Read started.
+    func confirmOutLoud() {
+        guard confirmingOutLoud else { return }
+        confirmingOutLoud = false
+        turnOnVoice()
+        startListening()
+    }
+
+    /// "Keep reading": stay in Read mode.
+    func cancelOutLoud() { confirmingOutLoud = false }
 
     /// The voice's speed, from the story sheet or the watch. Global and remembered; the phone's
     /// player picks it up at once.
@@ -469,7 +507,9 @@ final class ExploreSession: ObservableObject {
         case .listenByReading: answer(.read)
         case .listenOutLoud: answer(.outLoud)
         case .cancelStart: if listenQuestion != nil { answer(.cancel) } else { cancelWaiting() }
-        case .voiceOn: turnOnVoice()
+        case .voiceOn: if offeringVoice { turnOnVoice() } else { chooseListen() }
+        case .playOutLoud: confirmOutLoud()
+        case .keepReadingInstead: cancelOutLoud()
         case .readMode: useReadMode()
         case .continueListening: continueListening()
         case .speedSlow: setSpeed(0.75)
@@ -669,6 +709,7 @@ final class ExploreSession: ObservableObject {
 
     private func clearStop() {
         pending = nil
+        confirmingOutLoud = false
         helpGiven = false
         resumeLine = nil
         poi = nil

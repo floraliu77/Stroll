@@ -3,6 +3,13 @@ import SwiftUI
 /// Colours from the Figma file "AxD-Stroll" (the "Stroll" variable collection).
 extension Color {
     static let strollGreen = Color(hex: 0x2F6B4F)      // brand/green
+    /// Walk routes on the map: Stroll green in light mode; a brighter green in dark mode, where
+    /// the regular green nearly disappeared against the dark map (testing, Dec 2026).
+    static let strollRoute = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0x6F / 255, green: 0xD6 / 255, blue: 0xA0 / 255, alpha: 1)   // #6FD6A0
+            : UIColor(red: 0x2F / 255, green: 0x6B / 255, blue: 0x4F / 255, alpha: 1)   // #2F6B4F
+    })
     static let strollPaper = Color(hex: 0xF6F3EA)      // bg/paper
     static let strollInk = Color(hex: 0x1B2420)        // text/ink
     static let strollMuted = Color(hex: 0x5B6A63)      // text/muted

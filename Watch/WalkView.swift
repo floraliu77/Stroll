@@ -257,8 +257,15 @@ private struct ListenReadButton: View {
     @EnvironmentObject private var mirror: MirrorModel
 
     var body: some View {
-        SecondaryButton(mirror.state.reading ? "Listen instead" : "Read instead") {
-            mirror.send(mirror.state.reading ? .voiceOn : .readMode)
+        if mirror.state.confirmingOutLoud {
+            // Listen with no headphones: nothing plays until they say so, as on the phone.
+            Text("Headphones aren't connected").font(.footnote).multilineTextAlignment(.center)
+            PrimaryButton("Play out loud") { mirror.send(.playOutLoud) }
+            SecondaryButton("Keep reading") { mirror.send(.keepReadingInstead) }
+        } else {
+            SecondaryButton(mirror.state.reading ? "Listen instead" : "Read instead") {
+                mirror.send(mirror.state.reading ? .voiceOn : .readMode)
+            }
         }
     }
 }

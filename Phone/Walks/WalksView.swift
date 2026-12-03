@@ -218,10 +218,10 @@ struct RouteMap: View {
             let split = progress.map { $0 > 0 ? walk.pathIndex(of: $0 - 1, in: content) : 0 } ?? 0
             if split > 0 {
                 MapPolyline(coordinates: walk.path[0...split].map(\.location))
-                    .stroke(Color.strollGreen, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.strollRoute, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
             MapPolyline(coordinates: walk.path[split...].map(\.location))
-                .stroke(Color.strollGreen, style: progress == nil
+                .stroke(Color.strollRoute, style: progress == nil
                         ? StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
                         : StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: [1, 8]))
             ForEach(Array(walk.stops.enumerated()), id: \.offset) { index, stop in

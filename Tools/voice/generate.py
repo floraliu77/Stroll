@@ -99,6 +99,11 @@ SAY_AS = [
 ]
 
 
+# A sentence of one to three words at the start of a longer line, e.g. "Just one."
+SHORT_ANSWER = re.compile(r"^((?:\S+\s){0,2}\S+[.!?])\s+(?=\S)")
+SHORT_ANSWER_PAUSE = 0.7   # seconds after it; a little longer than Kokoro's own sentence gap
+
+
 def spoken(text):
     """The text as Sky should say it. Only the audio uses this; the app shows the original."""
     for written, said in SAY_AS:
@@ -195,8 +200,22 @@ def main():
 
     kokoro = Kokoro(str(MODELS / "kokoro-v1.0.onnx"), str(MODELS / "voices-v1.0.bin"))
 
+    def say(text):
+        return kokoro.create(spoken(text), voice=args.voice, speed=args.speed, lang="en-us")
+
     def speak(text, out_path):
-        samples, rate = kokoro.create(spoken(text), voice=args.voice, speed=args.speed, lang="en-us")
+        # A short answer up front ("Just one. Each column…") read in one go ends on a rising,
+        # question-like pitch. Said on its own it falls like a statement, so it's recorded
+        # separately with a slightly longer pause before the rest.
+        short = SHORT_ANSWER.match(text)
+        if short:
+            first, rate = say(short.group(1))
+            rest, _ = say(text[short.end():])
+            loud = np.flatnonzero(np.abs(first) > 0.01)
+            first = first[: loud[-1] + 1] if len(loud) else first
+            samples = np.concatenate([first, np.zeros(int(SHORT_ANSWER_PAUSE * rate), dtype=first.dtype), rest])
+        else:
+            samples, rate = say(text)
         to_m4a(samples, rate, out_path)
 
     if args.sample:

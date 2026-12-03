@@ -313,7 +313,17 @@ private struct JournalCard: View {
         FillPhoto(name: poi.image, height: 180)
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .accessibilityLabel("Photo of \(poi.name)" + (poi.altText.map { ". \($0)" } ?? ""))
+        // Where it is, so the answer below has its context (testers: the answer alone didn't make sense).
+        Text(poi.locate.text)
+            .font(.subheadline)
+            .foregroundStyle(Color.strollMuted)
+            .fixedSize(horizontal: false, vertical: true)
         if found {
+            Text(poi.question.text)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.strollInk)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(([poi.reveal] + poi.story).enumerated()), id: \.offset) { _, line in
                     Text(line.text)
@@ -324,9 +334,11 @@ private struct JournalCard: View {
             }
             listenButton
         } else {
-            Text("You skipped this one.")
+            // Skipped: where it is, but not the question or answer, so it's still worth a visit.
+            Label("You skipped this one. Walk by again to hear the answer.", systemImage: "mappin.and.ellipse")
                 .font(.subheadline)
                 .foregroundStyle(Color.strollMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         VStack(alignment: .leading, spacing: 2) {
             Text("\(found ? "Found" : "Skipped") \(entry.at.formatted(date: .abbreviated, time: .shortened))")
@@ -342,7 +354,9 @@ private struct JournalCard: View {
             if isPlaying {
                 player.stop()
             } else {
-                player.play(entry.id, lines: [poi.reveal.narration] + poi.story.map(\.narration))
+                // The same order as on the card: where it is, the question, the answer, the story.
+                player.play(entry.id, lines: [poi.locate.narration, poi.question.narration, poi.reveal.narration]
+                                + poi.story.map(\.narration))
             }
         } label: {
             Label(isPlaying ? "Stop" : "Listen again", systemImage: isPlaying ? "stop.fill" : "play.fill")

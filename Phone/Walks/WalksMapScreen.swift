@@ -51,7 +51,11 @@ struct WalksMapScreen: View {
                         // Where the walk starts: a grey pin the size of the Explore pins, easy to tap.
                         Annotation(walk.title, coordinate: start.location, anchor: .center) {
                             Button { select(walk.id) } label: {
-                                WalkPin(symbol: "figure.walk", fill: .strollMuted)
+                                // With a walk picked, the others' pins shrink and fade, so they
+                                // aren't mistaken for the picked walk's numbered stops.
+                                WalkPin(symbol: "figure.walk", fill: .strollMuted, faded: selectedID != nil)
+                                    .frame(width: 44, height: 44)   // still easy to tap when small
+                                    .contentShape(Circle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(walk.title) walk")
@@ -61,7 +65,7 @@ struct WalksMapScreen: View {
                 }
                 if let walk = selected {
                     MapPolyline(coordinates: walk.path.map(\.location))
-                        .stroke(Color.strollGreen, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                        .stroke(Color.strollRoute, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
                     ForEach(Array(walk.stops.enumerated()), id: \.offset) { index, stop in
                         if let poi = content.poi(stop.poi) {
                             Annotation("Stop \(index + 1)", coordinate: poi.coordinate.location, anchor: .center) {
@@ -231,20 +235,24 @@ private struct WalkPin: View {
     var symbol: String? = nil
     var number: Int? = nil
     let fill: Color
+    /// Another walk is picked: smaller, see-through and flat, a quiet hint that this walk exists.
+    var faded = false
 
     var body: some View {
+        let size: CGFloat = faded ? 26 : 40
         Group {
             if let number {
                 Text("\(number)").font(.system(size: 17, weight: .bold))
             } else {
-                Image(systemName: symbol ?? "mappin").font(.system(size: 17, weight: .semibold))
+                Image(systemName: symbol ?? "mappin").font(.system(size: faded ? 12 : 17, weight: .semibold))
             }
         }
         .foregroundStyle(.white)
-        .frame(width: 40, height: 40)
+        .frame(width: size, height: size)
         .background(fill, in: Circle())
-        .overlay(Circle().stroke(.white, lineWidth: 3))
-        .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+        .overlay(Circle().stroke(.white, lineWidth: faded ? 2 : 3))
+        .shadow(color: .black.opacity(faded ? 0 : 0.25), radius: 3, y: 2)
+        .opacity(faded ? 0.5 : 1)
     }
 }
 

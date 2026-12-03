@@ -802,13 +802,45 @@ func checkAutoContinueAndReadSwitch(_ content: StrollContent) async {
     check(session.reading && session.mirrorState.reading, "Read switches to text mid-story, and the watch follows")
     try? await Task.sleep(nanoseconds: 700_000_000)
     check(session.phase == .finished, "no auto-continue in Read mode")
+    let before = voice.spoken.count
     session.handle(.voiceOn)
     check(!session.reading, "Listen switches the voice back on")
-    check(session.canContinueListening && session.mirrorState.canContinueListening, "back on Listen, Continue listening is offered")
-    let before = voice.spoken.count
-    session.handle(.continueListening)
     await waitFor("story played on") { session.phase == .finished && voice.spoken.count > before }
-    check(!session.canContinueListening, "Continue listening plays on from where Read started")
+    check(!session.canContinueListening, "back on Listen, the story plays on by itself from where Read started")
+
+    // Read from the start, then Listen at the question: it speaks from the beginning.
+    session.end(); session.reset()
+    session.start(reading: true)
+    source.onLocation?(gone.coordinate)
+    await waitFor("question shown in Read mode") { session.phase == .prompt && session.transcript.count == 2 }
+    let silent = voice.spoken.count
+    session.handle(.voiceOn)
+    await waitFor("speaks from the beginning") { voice.spoken.count >= silent + 2 }
+    check(Array(voice.spoken.suffix(2)) == [key(gone.locate), key(gone.question)], "Listen at the question plays the locate line, then the question")
+    session.end(); session.reset()
+
+    // Listen with no headphones asks first: nothing plays until Play out loud.
+    session.start()
+    source.onLocation?(gone.coordinate)
+    await reachQuestion(session, "question, no headphones")
+    session.tellMeMore()
+    await waitFor("story playing again") { session.phase == .story && session.speaking != nil }
+    session.useReadMode()
+    await waitFor("shown at once") { session.phase == .finished }
+    session.headphonesChanged(connected: false)
+    let quiet = voice.spoken.count
+    session.handle(.voiceOn)
+    check(session.reading && session.confirmingOutLoud && session.mirrorState.confirmingOutLoud,
+          "Listen without headphones asks first, on the phone and the watch")
+    try? await Task.sleep(nanoseconds: 300_000_000)
+    check(voice.spoken.count == quiet, "nothing plays until Play out loud")
+    session.handle(.keepReadingInstead)
+    check(session.reading && !session.confirmingOutLoud, "Keep reading stays in Read mode")
+    session.chooseListen()
+    session.handle(.playOutLoud)
+    await waitFor("plays out loud after confirming") { voice.spoken.count > quiet }
+    check(!session.reading, "Play out loud switches to Listen and plays on")
+    session.headphonesChanged(connected: true)
     session.end(); session.reset()
 
     // Speed: the watch sets it, and is told which one is on.

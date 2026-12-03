@@ -58,7 +58,7 @@
         "audio": "mellon-columns-help"
       },
       "reveal": {
-        "text": "None stacked. Each column is a single piece of stone.",
+        "text": "Just one. Each column is a single solid piece of stone, not blocks stacked on top of each other.",
         "audio": "mellon-columns-reveal"
       },
       "story": [
@@ -128,7 +128,7 @@
           "audio": "dippy-story2"
         },
         {
-          "text": "The real skeleton still stands inside, and Carnegie gave casts to museums in London, Paris, and other cities.",
+          "text": "The real skeleton is on display inside the Carnegie Museum of Natural History, and Carnegie gave casts to museums in London, Paris and other cities.",
           "audio": "dippy-story3"
         }
       ],
@@ -136,7 +136,8 @@
         "text": "Alright, got it. Moving on.",
         "audio": "skip-sky"
       },
-      "audioVoice": "kokoro af_sky (generated, speed 1.0); final voice not decided yet"
+      "audioVoice": "kokoro af_sky (generated, speed 1.0); final voice not decided yet",
+      "notes": "Story line 3 reworded Dec 2, 2026: 'inside' meant inside the museum, not the statue. Check against the museum's site."
     },
     {
       "id": "song-to-nature",

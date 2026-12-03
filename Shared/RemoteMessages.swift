@@ -43,6 +43,8 @@ struct MirrorState: Codable, Equatable {
     var speed: Double = 1
     /// Read → Listen mid-story: "Continue listening" picks up where Read mode started.
     var canContinueListening = false
+    /// Listen chosen with no headphones: the watch offers Play out loud / Keep reading.
+    var confirmingOutLoud = false
 
     static let idle = MirrorState(phase: .idle, poiID: nil, paused: false, foundCount: 0, everythingVisited: false)
 }
@@ -60,6 +62,7 @@ enum WatchAction: String, Codable, Equatable {
     case readMode              // the Listen / Read switch → Read (voiceOn switches back)
     case continueListening     // after Read → Listen: play on from where Read started
     case speedSlow, speedNormal, speedFast   // 0.75×, 1×, 1.25×
+    case playOutLoud, keepReadingInstead     // answer to "Headphones aren't connected" on Listen
 }
 
 /// The answer to "Headphones aren't connected" when starting.

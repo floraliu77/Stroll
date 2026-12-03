@@ -271,22 +271,32 @@ struct StopSheet: View {
 
     /// Listen or Read, and the voice's speed (0.75× | 1× | 1.25×, like podcast apps): global
     /// settings, changed right here. Switching to Read mid-place stops the voice and shows the
-    /// rest as text; back to Listen, Continue listening picks up where Read started.
-    private var listeningControls: some View {
+    /// rest as text; back to Listen, Continue listening picks up where Read started. Without
+    /// headphones, Listen asks first (Play out loud / Keep reading), so nothing plays by surprise.
+    @ViewBuilder private var listeningControls: some View {
         HStack(spacing: 10) {
-            Picker("How to follow", selection: Binding(
-                get: { session.reading ? "read" : "listen" },
-                set: { $0 == "read" ? session.useReadMode() : session.turnOnVoice() })) {
-                Text("Listen").tag("listen")
-                Text("Read").tag("read")
+            QuietSegmented(label: "How to follow", options: [("listen", "Listen"), ("read", "Read")],
+                           selected: session.reading ? "read" : "listen") { choice in
+                choice == "read" ? session.useReadMode() : session.chooseListen()
             }
-            .pickerStyle(.segmented)
             if !session.reading {
-                Picker("Voice speed", selection: Binding(get: { GuideSpeed.choices.contains(speed) ? speed : 1 }, set: { session.setSpeed($0) })) {
-                    ForEach(GuideSpeed.choices, id: \.self) { Text(GuideSpeed.label($0)).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                QuietSegmented(label: "Voice speed", options: GuideSpeed.choices.map { ($0, GuideSpeed.label($0)) },
+                               selected: GuideSpeed.choices.contains(speed) ? speed : 1) { session.setSpeed($0) }
             }
+        }
+        if session.confirmingOutLoud {
+            VStack(spacing: 10) {
+                Label("Headphones aren't connected", systemImage: "headphones")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.strollInk)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 10) {
+                    PanelButton(title: "Play out loud", symbol: "play.fill", filled: true) { session.confirmOutLoud() }
+                    PanelButton(title: "Keep reading", symbol: nil, filled: false) { session.cancelOutLoud() }
+                }
+            }
+            .padding(14)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -449,5 +459,51 @@ struct PanelButton: View {
             .overlay(Capsule().stroke(filled ? .clear : Color.strollGreen, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+/// A segmented control that stays readable on the beige sheet in light and dark mode (the
+/// system one switched to dark colours, white on light grey, in dark mode). Style A from the
+/// mockup: a soft beige track, the chosen option a white pill with dark text (14.8 : 1), the
+/// others dark grey (7.6 : 1, AAA). Every option stays tappable; none is disabled. Switches
+/// instantly, with no sliding or fading.
+struct QuietSegmented<Value: Hashable>: View {
+    let label: String
+    let options: [(Value, String)]
+    let selected: Value
+    let choose: (Value) -> Void
+
+    private static var track: Color { Color(hex: 0xE6E0D4) }
+    private static var others: Color { Color(hex: 0x3E423E) }   // 7.6 : 1 on the track (WCAG AAA)
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.0) { value, title in
+                let on = value == selected
+                Button { if !on { choose(value) } } label: {
+                    Text(title)
+                        .font(.subheadline.weight(on ? .semibold : .regular))
+                        .foregroundStyle(on ? Color.strollInk : Self.others)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 8).fill(.white)
+                                    .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Self.track, in: RoundedRectangle(cornerRadius: 10))
+        .transaction { $0.animation = nil; $0.disablesAnimations = true }   // an instant switch
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
     }
 }
