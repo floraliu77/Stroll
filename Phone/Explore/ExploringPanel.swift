@@ -210,8 +210,7 @@ struct StopSheet: View {
         HStack(spacing: 10) {
             switch session.phase {
             case .preview:
-                playPauseButton(size: 44)
-                Spacer(minLength: 0)
+                EmptyView()   // still opening: no Pause yet (as in the full sheet)
             case .locating:   // Help me find it is in the half and full sheet: two buttons fit here
                 playPauseButton(size: 44)
                 PanelButton(title: "Found it", symbol: nil, filled: true) { session.foundIt() }
@@ -356,26 +355,33 @@ struct StopSheet: View {
     }
 
     /// The buttons, by importance (Flora's mockup, after testing Build 8): the voice's Replay and
-    /// Play / Pause as round icons like a media player, then the one filled main action, an
-    /// outlined Skip, and Help me find it as a text link at the bottom.
+    /// Play / Pause as round icons like a media player, then the one filled main action. Skip is a
+    /// quiet text button, except while the Help me find it link shows: then Skip is an outlined
+    /// pill, so the two don't look alike.
     @ViewBuilder private var controls: some View {
         VStack(spacing: 10) {
             switch session.phase {
             case .preview:
-                player(replay: false)
+                // The place is still opening (photo and buzz): no Pause yet. Tapped right then, it
+                // paused before the first line, so the text showed with no voice (testing).
+                EmptyView()
             case .locating:
                 player()
                 PanelButton(title: "Found it", symbol: nil, filled: true) { session.foundIt() }
                     .accessibilityFocused($focusedControl, equals: .foundIt)
-                PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
+                // A pill while the Help me find it link shows, so the two don't look alike; a text
+                // button once Help is used, when it's the only one left (Flora, testing).
                 if session.canHelp {
+                    PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
                     TextLinkButton(title: "Help me find it") { session.helpMeFind() }
+                } else {
+                    TextLinkButton(title: "Skip") { session.skip() }
                 }
             case .prompt:
                 player()
                 PanelButton(title: "Tell me more", symbol: nil, filled: true) { session.tellMeMore() }
                     .accessibilityFocused($focusedControl, equals: .tellMeMore)
-                PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
+                TextLinkButton(title: "Skip") { session.skip() }
             case .story:
                 continueListeningButton
                 player()
@@ -499,7 +505,7 @@ struct TextLinkButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))   // 17 pt by default, like the pill buttons; grows with Larger Text
                 .underline()
                 .foregroundStyle(Color.strollGreen)
                 .frame(maxWidth: .infinity, minHeight: 44)
