@@ -22,6 +22,7 @@ struct JournalView: View {
                                            systemImage: "book.closed",
                                            description: Text("Points of interest you find on a walk will appear here."))
                 } else {
+                  ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             ForEach(journal.days()) { day in
@@ -38,9 +39,8 @@ struct JournalView: View {
                                 case .walk(let trip, let walkID, let entries):
                                     WalkJournalCard(walk: content.route(walkID), entries: entries,
                                                     isOpen: openWalks.contains(trip)) {
-                                        withAnimation(.snappy) {
-                                            if openWalks.contains(trip) { openWalks.remove(trip) } else { openWalks.insert(trip) }
-                                        }
+                                        // Instant, like the place cards below.
+                                        if openWalks.contains(trip) { openWalks.remove(trip) } else { openWalks.insert(trip) }
                                     } place: { entry in
                                         placeCard(entry, nested: true)
                                     }
@@ -52,6 +52,15 @@ struct JournalView: View {
                         // Room under the last card so it can scroll up past the floating tab bar.
                         .padding(.bottom, 100)
                     }
+                    // An opened card moves to the top of the screen, so it's all in view (closing
+                    // the one above used to push it up and out of sight). Instant, like the opening.
+                    .onChange(of: expanded) { _, id in
+                        guard let id else { return }
+                        var instant = Transaction()
+                        instant.disablesAnimations = true
+                        withTransaction(instant) { proxy.scrollTo(id, anchor: .top) }
+                    }
+                  }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -95,8 +104,14 @@ struct JournalView: View {
                         canListen: !isWalking,
                         nested: nested,
                         player: player) {
-                withAnimation(.snappy) { expanded = expanded == entry.id ? nil : entry.id }
+                // Instant, no animation. Opening one card closes the other; animated, the card
+                // above shrank while this one slid up, and its photo slid up behind the card
+                // above (testing, Dec 2026).
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { expanded = expanded == entry.id ? nil : entry.id }
             }
+            .id(entry.id)   // so an opened card can be scrolled to the top
         }
     }
 }
@@ -138,7 +153,6 @@ private struct WalkJournalCard<Place: View>: View {
                     }
                 }
                 .padding(.top, 12)
-                .transition(.opacity)
             }
         }
         .padding(14)
@@ -270,7 +284,6 @@ private struct JournalCard: View {
                 .accessibilityHint(isExpanded ? "Closes the details" : "Shows the details")
             if isExpanded {
                 VStack(alignment: .leading, spacing: 12) { details }
-                    .transition(.opacity)
             }
         }
         .padding(nested ? .vertical : .all, nested ? 12 : 14)

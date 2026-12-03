@@ -210,15 +210,18 @@ struct StopSheet: View {
         HStack(spacing: 10) {
             switch session.phase {
             case .preview:
-                pauseButton
+                playPauseButton(size: 44)
+                Spacer(minLength: 0)
             case .locating:   // Help me find it is in the half and full sheet: two buttons fit here
+                playPauseButton(size: 44)
                 PanelButton(title: "Found it", symbol: nil, filled: true) { session.foundIt() }
                 PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
             case .prompt:
+                playPauseButton(size: 44)
                 PanelButton(title: "Tell me more", symbol: nil, filled: true) { session.tellMeMore() }
                 PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
             case .story:
-                pauseButton
+                playPauseButton(size: 44)
                 PanelButton(title: continueTitle, symbol: nil, filled: false) { session.keepExploring() }
             case .finished:
                 PanelButton(title: continueTitle, symbol: nil, filled: true) { session.keepExploring() }
@@ -257,6 +260,10 @@ struct StopSheet: View {
         // The buttons change with each phase. Without this, VoiceOver jumps to whatever is
         // left, often a long line of text, and reads it over the guide. Landing on the main
         // button only says its short name ("Keep exploring" also signals the story is over).
+        .onChange(of: session.paused) { _, paused in
+            guard voiceOverOn else { return }
+            AccessibilityNotification.Announcement(paused ? "Paused" : "Resumed").post()
+        }
         .onChange(of: session.phase) { _, phase in
             guard voiceOverOn else { return }
             switch phase {
@@ -308,13 +315,6 @@ struct StopSheet: View {
                     .foregroundStyle(Color.category(category.id))
             }
             Spacer()
-            if session.paused {
-                Label("Paused", systemImage: "pause.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Color.strollGreen, in: Capsule())
-            }
         }
     }
 
@@ -355,35 +355,36 @@ struct StopSheet: View {
         return session.introLines + [poi.reveal.narration] + poi.story.map(\.narration)
     }
 
+    /// The buttons, by importance (Flora's mockup, after testing Build 8): the voice's Replay and
+    /// Play / Pause as round icons like a media player, then the one filled main action, an
+    /// outlined Skip, and Help me find it as a text link at the bottom.
     @ViewBuilder private var controls: some View {
         VStack(spacing: 10) {
             switch session.phase {
             case .preview:
-                pauseButton
+                player(replay: false)
             case .locating:
+                player()
                 PanelButton(title: "Found it", symbol: nil, filled: true) { session.foundIt() }
                     .accessibilityFocused($focusedControl, equals: .foundIt)
-                HStack(spacing: 10) {
-                    if session.canHelp {
-                        PanelButton(title: "Help me find it", symbol: nil, filled: false) { session.helpMeFind() }
-                    }
-                    PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
+                PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
+                if session.canHelp {
+                    TextLinkButton(title: "Help me find it") { session.helpMeFind() }
                 }
-                listeningRow
             case .prompt:
+                player()
                 PanelButton(title: "Tell me more", symbol: nil, filled: true) { session.tellMeMore() }
                     .accessibilityFocused($focusedControl, equals: .tellMeMore)
                 PanelButton(title: "Skip", symbol: nil, filled: false) { session.skip() }
-                listeningRow
             case .story:
                 continueListeningButton
-                listeningRow
+                player()
                 PanelButton(title: continueTitle, symbol: nil, filled: false) { session.keepExploring() }
             case .finished:
                 continueListeningButton
                 PanelButton(title: continueTitle, symbol: nil, filled: true) { session.keepExploring() }
                     .accessibilityFocused($focusedControl, equals: .keepExploring)
-                PanelButton(title: "Replay", symbol: "arrow.counterclockwise", filled: false) { session.replay() }
+                player(playPause: false)
             default:
                 EmptyView()
             }
@@ -403,22 +404,42 @@ struct StopSheet: View {
         return session.stopIndex >= route.stops.count - 1 ? "Finish walk" : "Continue walk"
     }
 
-    /// Replay and Pause side by side, while narration is playing.
-    private var listeningRow: some View {
-        HStack(spacing: 10) {
-            PanelButton(title: "Replay", symbol: "arrow.counterclockwise", filled: false) { session.replay() }
-            pauseButton
+    /// The voice's controls, like a media player: Play / Pause large in the centre, Replay as a
+    /// plain icon to its left. None in Read mode: there's no sound to control.
+    @ViewBuilder private func player(replay: Bool = true, playPause: Bool = true) -> some View {
+        if session.reading {
+            EmptyView()
+        } else if !playPause {   // after the story: only Replay, centred
+            RoundIconButton(symbol: "arrow.counterclockwise", label: "Replay", size: 44, bordered: false) { session.replay() }
+                .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: 28) {
+                Group {
+                    if replay {
+                        RoundIconButton(symbol: "arrow.counterclockwise", label: "Replay", size: 44, bordered: false) { session.replay() }
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(width: 44, height: 44)
+                playPauseButton(size: 64)
+                Color.clear.frame(width: 44, height: 44)   // balances Replay, so Play / Pause stays centred
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private var pauseButton: some View {
-        Group {
-            if session.paused {
-                PanelButton(title: "Resume", symbol: "play.fill", filled: true) { session.resume() }
+    /// Pause while the guide is going, Resume (▶) while paused. The icon is the state, so there's
+    /// no separate Paused label; VoiceOver announces the change (see `full`).
+    @ViewBuilder private func playPauseButton(size: CGFloat) -> some View {
+        if session.reading {
+            EmptyView()   // Read mode: no sound to pause
+        } else if session.paused {
+                // Paused: filled like a main button, so it's clear this is the one to tap.
+                RoundIconButton(symbol: "play.fill", label: "Resume", size: size, filled: true) { session.resume() }
             } else {
-                PanelButton(title: "Pause", symbol: "pause.fill", filled: false) { session.pause() }
+                RoundIconButton(symbol: "pause.fill", label: "Pause", size: size) { session.pause() }
                     .accessibilityFocused($focusedControl, equals: .pause)
-            }
         }
     }
 }
@@ -438,6 +459,53 @@ private struct TranscriptLine: View {
                 .foregroundStyle(isDark ? Color.strollInk : Color.strollMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// A round icon button: Play / Pause outlined, Replay as just the icon. The circle is `size` across, never less
+/// than 44 pt to tap; VoiceOver reads `label`.
+struct RoundIconButton: View {
+    let symbol: String
+    let label: String
+    let size: CGFloat
+    /// false: just the icon (Replay, beside the larger Play / Pause).
+    var bordered = true
+    /// Green with a white icon, like a main button (Resume while paused).
+    var filled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: bordered ? size * 0.4 : size * 0.5, weight: .semibold))
+                .foregroundStyle(filled ? .white : Color.strollGreen)
+                .frame(width: size, height: size)
+                .background(filled ? Color.strollGreen : bordered ? .white : .clear, in: Circle())
+                .overlay(Circle().stroke(bordered ? Color.strollGreen : .clear, lineWidth: size > 56 ? 2 : 1.5))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A green, underlined text button for optional actions (Help me find it), below the main ones.
+/// Green on the beige sheet is 5.7 : 1; the underline means it doesn't rely on colour alone.
+struct TextLinkButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .underline()
+                .foregroundStyle(Color.strollGreen)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

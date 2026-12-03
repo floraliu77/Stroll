@@ -44,11 +44,15 @@ protocol LocationSource: AnyObject {
     /// True when the source already waits between places itself (the demo walk's countdown), so
     /// the session's quiet gap after a stop isn't added on top.
     var spacesArrivals: Bool { get }
+    /// A place just came up. The demo walk drops its countdown, so the next place is a full gap
+    /// after this one is finished or skipped, not whatever was left when it came up.
+    func placeOpened()
 }
 
 extension LocationSource {
     func follow(_ stops: [StrollContent.Coordinate]?) {}
     var spacesArrivals: Bool { false }
+    func placeOpened() {}
 }
 
 /// An exploring session on the phone: the phone leads, playing narration through whatever
@@ -320,11 +324,14 @@ final class ExploreSession: ObservableObject {
 
     /// Just switched to Listen: speak now rather than wait for the next line. Before the story,
     /// from the beginning (the locate line, then the question or the Found it checkpoint); during
-    /// or after the story, from the line where Read mode started.
+    /// or after the story, from the line where Read mode started, or from the reveal if Read was
+    /// already on when the story began.
     private func startListening() {
         switch phase {
         case .locating, .prompt: replay()
-        case .story, .finished: if canContinueListening { continueListening() }
+        // Read was on before the story started, so there's no line to pick up from: play the
+        // story from the reveal (it used to stay silent; testing, Build 8).
+        case .story, .finished: if canContinueListening { continueListening() } else { replay() }
         default: break
         }
     }
@@ -553,8 +560,9 @@ final class ExploreSession: ObservableObject {
             return
         }
         guard let next = POIDetector.poi(near: coordinate, in: candidates, excluding: arrived) else {
-            // Demo walk on a set walk: that was a stop already skipped; go on to the next one.
-            if route != nil { source.participantIsFree() }
+            // Demo walk: that place was already skipped or brought up early from Developer
+            // tools; go on to the next one rather than stopping.
+            if route != nil || source.spacesArrivals { source.participantIsFree() }
             return
         }
         reachStop(next)
@@ -587,6 +595,7 @@ final class ExploreSession: ObservableObject {
 
     private func arrive(at next: StrollContent.POI) {
         cancelQuiet()
+        source.placeOpened()   // a place brought up from Developer tools mid-countdown restarts it
         pending = nil
         arrived.insert(next.id)
         run { [self] in

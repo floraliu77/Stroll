@@ -198,6 +198,7 @@ func runChecks() async {
     await checkListening(content)
     await checkArrivalCheckpoints(content)
     await checkAutoContinueAndReadSwitch(content)
+    await checkDemoGapAfterEarlyPlace(content)
     checkJournalDays(content)
     print("All exploring checks passed.")
 }
@@ -819,6 +820,19 @@ func checkAutoContinueAndReadSwitch(_ content: StrollContent) async {
     check(Array(voice.spoken.suffix(2)) == [key(gone.locate), key(gone.question)], "Listen at the question plays the locate line, then the question")
     session.end(); session.reset()
 
+    // Read from the start, then Listen once the story is up: nothing to pick up from, so the story
+    // plays from the reveal (it used to stay silent; Build 8, Christopher Lyman Magee Memorial).
+    session.start(reading: true)
+    source.onLocation?(gone.coordinate)
+    await waitFor("question in Read mode") { session.phase == .prompt && session.transcript.count == 2 }
+    session.tellMeMore()
+    await waitFor("story shown in Read mode") { session.phase == .finished }
+    let readOnly = voice.spoken.count
+    session.handle(.voiceOn)
+    await waitFor("story plays after Listen", timeout: 2) { voice.spoken.count > readOnly }
+    check(voice.spoken[readOnly] == key(gone.reveal), "Listen after a story read from the start plays it from the reveal")
+    session.end(); session.reset()
+
     // Listen with no headphones asks first: nothing plays until Play out loud.
     session.start()
     source.onLocation?(gone.coordinate)
@@ -852,6 +866,31 @@ func checkAutoContinueAndReadSwitch(_ content: StrollContent) async {
     if let saved { UserDefaults.standard.set(saved, forKey: GuideSpeed.key) } else { UserDefaults.standard.removeObject(forKey: GuideSpeed.key) }
 }
 
+
+/// Demo mode: a place brought up early from Developer tools stops the countdown, so the next
+/// place comes a full gap after it's skipped, not straight away (testing, Build 8).
+@MainActor
+func checkDemoGapAfterEarlyPlace(_ content: StrollContent) async {
+    let order = content.demoWalk.order
+    let demo = DemoWalk(stops: order.compactMap { content.poi($0)?.coordinate }, firstSeconds: 0.6, gapSeconds: 0.6...0.6)
+    let alert = FakeAlert()
+    let session = ExploreSession(content: content, voice: FakeVoice(), alert: alert, source: demo,
+                                 timing: .init(preview: 0.05, betweenLines: 0.01, quietAfterStop: 0))
+    session.start()
+    try? await Task.sleep(nanoseconds: 200_000_000)
+    let early = content.pois.first { !order.prefix(3).contains($0.id) }!
+    session.arriveNow(early.id)
+    check(demo.secondsUntilNext == nil, "bringing up a place stops the demo countdown")
+    try? await Task.sleep(nanoseconds: 700_000_000)   // past where the old countdown would have run out
+    await waitFor("place open") { [.locating, .prompt].contains(session.phase) }
+    session.skip()
+    await waitFor("exploring after skip", timeout: 3) { session.phase == .exploring }
+    try? await Task.sleep(nanoseconds: 300_000_000)
+    check(alert.arrivals == [early.id], "the next demo place doesn't come straight after skipping")
+    await waitFor("next demo place after a full gap", timeout: 3) { alert.arrivals.count == 2 }
+    check(alert.arrivals.last == order.first, "then the demo carries on with its own list")
+    session.end()
+}
 
 /// The Journal groups its cards by day (date titles), newest day first.
 @MainActor

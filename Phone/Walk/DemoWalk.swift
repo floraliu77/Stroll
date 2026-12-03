@@ -81,6 +81,15 @@ final class DemoWalk: LocationSource {
         onWalk = stops != nil
     }
 
+    /// A place is open (it came up early from Developer tools, or the countdown just ran out):
+    /// no countdown while it's open. The session calls participantIsFree() afterwards, which
+    /// starts a fresh gap.
+    func placeOpened() {
+        countdown?.cancel()
+        countdown = nil
+        remaining = nil
+    }
+
     func pause() { paused = true }
 
     func resume() { paused = false }
