@@ -483,7 +483,7 @@ struct QuietSegmented<Value: Hashable>: View {
                 let on = value == selected
                 Button { if !on { choose(value) } } label: {
                     Text(title)
-                        .font(.subheadline.weight(on ? .semibold : .regular))
+                        .font(.subheadline.weight(on ? .bold : .regular))   // the weight, not an outline, marks the choice
                         .foregroundStyle(on ? Color.strollInk : Self.others)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

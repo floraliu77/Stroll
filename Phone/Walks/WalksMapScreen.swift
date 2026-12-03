@@ -51,7 +51,7 @@ struct WalksMapScreen: View {
                         // Where the walk starts: a grey pin the size of the Explore pins, easy to tap.
                         Annotation(walk.title, coordinate: start.location, anchor: .center) {
                             Button { select(walk.id) } label: {
-                                // With a walk picked, the others' pins shrink and fade, so they
+                                // With a walk picked, the others' pins turn small and white, so they
                                 // aren't mistaken for the picked walk's numbered stops.
                                 WalkPin(symbol: "figure.walk", fill: .strollMuted, faded: selectedID != nil)
                                     .frame(width: 44, height: 44)   // still easy to tap when small
@@ -235,7 +235,9 @@ private struct WalkPin: View {
     var symbol: String? = nil
     var number: Int? = nil
     let fill: Color
-    /// Another walk is picked: smaller, see-through and flat, a quiet hint that this walk exists.
+    /// Another walk is picked: small, white with a grey icon and ring, so it reads as a different
+    /// kind of pin from the picked walk's dark numbered stops. Not see-through, so the grey stays at
+    /// 5.7:1 and the pin still meets WCAG's 3:1 for controls.
     var faded = false
 
     var body: some View {
@@ -247,12 +249,11 @@ private struct WalkPin: View {
                 Image(systemName: symbol ?? "mappin").font(.system(size: faded ? 12 : 17, weight: .semibold))
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(faded ? Color.strollMuted : .white)
         .frame(width: size, height: size)
-        .background(fill, in: Circle())
-        .overlay(Circle().stroke(.white, lineWidth: faded ? 2 : 3))
+        .background(faded ? .white : fill, in: Circle())
+        .overlay(Circle().stroke(faded ? Color.strollMuted : .white, lineWidth: faded ? 1.5 : 3))
         .shadow(color: .black.opacity(faded ? 0 : 0.25), radius: 3, y: 2)
-        .opacity(faded ? 0.5 : 1)
     }
 }
 
