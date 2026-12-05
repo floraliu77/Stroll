@@ -22,8 +22,9 @@ enum POIDetector {
     }
 }
 
-/// The scripted demo walk (docs/round1-plan.md): pretends the participant walks up to each
-/// point of interest in `demoWalk.order`, wherever they really are. The first arrives
+/// Stroll from anywhere (the demo walk until the beta; docs/round1-plan.md): pretends the
+/// participant walks up to each point of interest in a list, wherever they really are. In the
+/// app the list is a neighbourhood's places, shuffled; the checks pass their own. The first arrives
 /// `firstBuzzSeconds` after Start Exploring; each next one a random `gapSeconds` after the
 /// participant is free again. Pausing pauses the countdown. On a set walk it visits the walk's
 /// stops instead (`follow`), each one exactly `walkGapSeconds` after Continue walk.
@@ -45,7 +46,13 @@ final class DemoWalk: LocationSource {
     private var remaining: Double?
     private var paused = false
 
-    init(stops: [StrollContent.Coordinate], firstSeconds: Double, gapSeconds: ClosedRange<Double>, walkGapSeconds: Double = 30) {
+    /// Its own list plays in a new random order each time exploring starts (a set walk's stops
+    /// always stay in order).
+    private let shuffled: Bool
+
+    init(stops: [StrollContent.Coordinate], firstSeconds: Double, gapSeconds: ClosedRange<Double>, walkGapSeconds: Double = 30,
+         shuffled: Bool = false) {
+        self.shuffled = shuffled
         self.ownStops = stops
         self.stops = stops
         self.firstSeconds = firstSeconds
@@ -53,12 +60,17 @@ final class DemoWalk: LocationSource {
         self.walkGapSeconds = walkGapSeconds
     }
 
-    convenience init(content: StrollContent) {
+    /// Stroll from anywhere: every place in the neighbourhood `areaID`, in a new random order each
+    /// time exploring starts. The timing comes from the content's demo settings.
+    convenience init(content: StrollContent, areaID: String) {
         let demo = content.demoWalk
-        self.init(stops: demo.order.compactMap { content.poi($0)?.coordinate },
+        let area = content.areas.first { $0.id == areaID } ?? content.areas.first
+        let places = area.map { content.pois(in: $0) } ?? content.pois
+        self.init(stops: places.map(\.coordinate),
                   firstSeconds: demo.firstBuzzSeconds,
                   gapSeconds: demo.gapSeconds.min...demo.gapSeconds.max,
-                  walkGapSeconds: demo.walkGapSeconds)
+                  walkGapSeconds: demo.walkGapSeconds,
+                  shuffled: true)
     }
 
     var isFinished: Bool { next >= stops.count && countdown == nil }
@@ -67,6 +79,7 @@ final class DemoWalk: LocationSource {
     func start() {
         stop()
         next = 0
+        if shuffled, !onWalk { stops = ownStops.shuffled() }
     }
 
     func stop() {
@@ -81,7 +94,7 @@ final class DemoWalk: LocationSource {
         onWalk = stops != nil
     }
 
-    /// A place is open (it came up early from Developer tools, or the countdown just ran out):
+    /// A place is open (it came up early from Settings, or the countdown just ran out):
     /// no countdown while it's open. The session calls participantIsFree() afterwards, which
     /// starts a fresh gap.
     func placeOpened() {

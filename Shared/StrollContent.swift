@@ -34,7 +34,7 @@ struct StrollContent: Decodable {
         let category: String             // Category.id
         let area: String                 // Area.id
         let coordinate: Coordinate
-        /// A street address or landmark for the team to find the place (Developer tools), e.g.
+        /// A street address or landmark for the team to find the place (Settings), e.g.
         /// "37592 Niles Blvd". From OpenStreetMap, checked by hand. Not shown to participants.
         let address: String?
         let coordinateStatus: String    // "placeholder" until the location research confirms it

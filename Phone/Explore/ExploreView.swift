@@ -156,7 +156,7 @@ struct ExploreView: View {
             // When a place comes up, follow the participant on the map, so they can see where
             // they are with the story sheet slid down.
             .onChange(of: session.showsStop) { _, showing in
-                if showing { showingSettings = false }   // never leave Developer tools waiting to reappear
+                if showing { showingSettings = false }   // never leave Settings waiting to reappear
                 if showing, session.route == nil { withAnimation { position = .userLocation(fallback: position) } }
             }
             .onMapCameraChange(frequency: .onEnd) { context in
@@ -168,7 +168,7 @@ struct ExploreView: View {
             .onChange(of: filter) { _, _ in countVisible(proxy) }
             .onChange(of: panelTop) { _, _ in countVisible(proxy) }
         }
-        .sheet(isPresented: $showingSettings) { DeveloperToolsSheet() }
+        .sheet(isPresented: $showingSettings) { SettingsSheet() }
     }
 
     /// The first time the map finds the participant (or after Show my location), set street level

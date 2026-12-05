@@ -93,7 +93,7 @@ final class SetupFlow: ObservableObject {
         defaults.set(true, forKey: Self.storageKey)
     }
 
-    /// Developer tools: show the setup again from the intro (iOS remembers the answers).
+    /// Settings: show the setup again from the intro (iOS remembers the answers).
     func reset() {
         guard !isAsking else { return }
         answers = [:]

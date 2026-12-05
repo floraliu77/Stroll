@@ -258,6 +258,6 @@ extension ExploreSession {
     /// The session the app uses: demo walk, narration on the phone, phone buzz.
     static func live() -> ExploreSession {
         let content = StrollContent.shared
-        return ExploreSession(content: content, voice: AudioGuide(), alert: PhoneArrivalAlert(), source: DemoWalk(content: content))
+        return ExploreSession(content: content, voice: AudioGuide(), alert: PhoneArrivalAlert(), source: DemoWalk(content: content, areaID: WalkMode.defaultArea))
     }
 }

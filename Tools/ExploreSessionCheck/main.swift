@@ -199,6 +199,7 @@ func runChecks() async {
     await checkArrivalCheckpoints(content)
     await checkAutoContinueAndReadSwitch(content)
     await checkDemoGapAfterEarlyPlace(content)
+    await checkAnywhereShuffle(content)
     checkJournalDays(content)
     print("All exploring checks passed.")
 }
@@ -890,6 +891,37 @@ func checkDemoGapAfterEarlyPlace(_ content: StrollContent) async {
     await waitFor("next demo place after a full gap", timeout: 3) { alert.arrivals.count == 2 }
     check(alert.arrivals.last == order.first, "then the demo carries on with its own list")
     session.end()
+}
+
+/// Stroll from anywhere: a neighbourhood's places, each once, in a new random order each time;
+/// a set walk's stops stay in order.
+@MainActor
+func checkAnywhereShuffle(_ content: StrollContent) async {
+    let area = content.areas.first { content.pois(in: $0).count >= 6 }!
+    let places = content.pois(in: area).map(\.coordinate)
+    func playThrough(_ walk: DemoWalk, count: Int) async -> [StrollContent.Coordinate] {
+        var heard: [StrollContent.Coordinate] = []
+        walk.onLocation = { heard.append($0) }
+        walk.start()
+        for n in 0..<count {
+            walk.participantIsFree()
+            await waitFor("place \(n + 1)", timeout: 2) { heard.count == n + 1 }
+        }
+        walk.stop()
+        return heard
+    }
+    let anywhere = DemoWalk(stops: places, firstSeconds: 0.01, gapSeconds: 0.01...0.01, walkGapSeconds: 0.01, shuffled: true)
+    let first = await playThrough(anywhere, count: places.count)
+    let second = await playThrough(anywhere, count: places.count)
+    func key(_ c: StrollContent.Coordinate) -> String { "\(c.latitude),\(c.longitude)" }
+    check(Set(first.map(key)) == Set(places.map(key)) && first.count == places.count,
+          "Stroll from anywhere plays every place in the neighbourhood once")
+    check(first.map(key) != places.map(key) || second.map(key) != places.map(key),
+          "Stroll from anywhere shuffles the neighbourhood's places")
+    let walkStops = Array(places.prefix(3))
+    anywhere.follow(walkStops)
+    let onWalk = await playThrough(anywhere, count: 3)
+    check(onWalk.map(key) == walkStops.map(key), "a set walk's stops stay in order")
 }
 
 /// The Journal groups its cards by day (date titles), newest day first.

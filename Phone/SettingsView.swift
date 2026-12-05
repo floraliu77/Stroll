@@ -1,22 +1,48 @@
 import SwiftUI
 
-/// Testing tools: the watch connection, demo walk or real location (with a GPS readout for
-/// outdoor tests), restarting the walk (e.g. for the next participant), and a way to bring up
-/// any point of interest now instead of waiting. Everything goes through the phone's session, so the
-/// watch mirrors it and only the phone speaks.
-struct DeveloperToolsView: View {
+/// Settings (was Developer tools, renamed for the beta): how places come up (Real location, or
+/// Stroll from anywhere with its neighbourhood), the GPS readout for outdoor walks, the watch,
+/// photo credits, and tools for testing: bring up a place now, restart, the welcome screen again.
+/// Everything goes through the phone's session, so the watch mirrors it and only the phone speaks.
+struct SettingsView: View {
     @EnvironmentObject private var link: PhoneLink
     @EnvironmentObject private var session: ExploreSession
     @EnvironmentObject private var journal: JournalStore
     @EnvironmentObject private var liveLocation: LiveLocationSource
     @EnvironmentObject private var setup: SetupFlow
-    @AppStorage(WalkMode.storageKey) private var walkMode: WalkMode = .demo
+    @AppStorage(WalkMode.storageKey) private var walkMode: WalkMode = .real
+    @AppStorage(WalkMode.anywhereAreaKey) private var anywhereArea = WalkMode.defaultArea
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingRestart = false
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Picker("How places come up", selection: $walkMode) {
+                        ForEach(WalkMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.inline)   // always changeable; mid-walk it ends the walk first
+                    .labelsHidden()
+                    if walkMode == .demo {
+                        Picker("Neighbourhood", selection: $anywhereArea) {
+                            ForEach(session.content.areas) { Text($0.name).tag($0.id) }
+                        }
+                    }
+                } header: {
+                    Text("How places come up").foregroundStyle(Color.devSecondary)
+                } footer: {
+                    Text(walkModeFooter).foregroundStyle(Color.devSecondary)
+                }
+                if walkMode == .real {
+                    Section {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            gpsRows(now: context.date)
+                        }
+                    } header: {
+                        Text("Location").foregroundStyle(Color.devSecondary)
+                    }
+                }
                 Section {
                     HStack(spacing: 10) {
                         Circle()
@@ -29,26 +55,7 @@ struct DeveloperToolsView: View {
                     }
                     .accessibilityElement(children: .combine)
                 } header: {
-                    Text("Watch").foregroundStyle(Color.devSecondary)
-                }
-                Section {
-                    Picker("Walk mode", selection: $walkMode) {
-                        ForEach(WalkMode.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)   // always changeable; mid-walk it ends the walk first
-                } header: {
-                    Text("Walk mode").foregroundStyle(Color.devSecondary)
-                } footer: {
-                    Text(walkModeFooter).foregroundStyle(Color.devSecondary)
-                }
-                if walkMode == .real {
-                    Section {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            gpsRows(now: context.date)
-                        }
-                    } header: {
-                        Text("GPS").foregroundStyle(Color.devSecondary)
-                    }
+                    Text("Apple Watch").foregroundStyle(Color.devSecondary)
                 }
                 Section {
                     NavigationLink {
@@ -63,6 +70,15 @@ struct DeveloperToolsView: View {
                         .foregroundStyle(Color.devSecondary)
                 }
                 Section {
+                    NavigationLink {
+                        BringUpPlaceView(close: { dismiss() })
+                    } label: {
+                        Text("Bring up a place now").foregroundStyle(Color.primary)
+                    }
+                    Button(role: .destructive) { confirmingRestart = true } label: {
+                        Text("Restart walk").foregroundStyle(canRestart ? Color.devRed : Color.devSecondary)
+                    }
+                    .disabled(!canRestart)
                     Button {
                         dismiss()
                         setup.reset()
@@ -72,42 +88,14 @@ struct DeveloperToolsView: View {
                     }
                     .disabled(session.phase != .idle)
                 } header: {
-                    Text("Welcome screen").foregroundStyle(Color.devSecondary)
+                    Text("For testing").foregroundStyle(Color.devSecondary)
                 } footer: {
-                    Text("For testing first launch. iOS remembers earlier answers, so its prompts only appear again after deleting and reinstalling Stroll.")
+                    Text("Restart walk stops the guide and takes the phone and watch back to Start Exploring. The welcome screen is for testing first launch; iOS only asks for permissions again after Stroll is deleted and reinstalled.")
                         .foregroundStyle(Color.devSecondary)
-                }
-                Section {
-                    Button(role: .destructive) { confirmingRestart = true } label: {
-                        Text("Restart walk").foregroundStyle(canRestart ? Color.devRed : Color.devSecondary)
-                    }
-                    .disabled(!canRestart)
-                } header: {
-                    Text("Restart").foregroundStyle(Color.devSecondary)
-                } footer: {
-                    Text("Stops the guide and takes the phone and watch back to Start Exploring.")
-                        .foregroundStyle(Color.devSecondary)
-                }
-                // One section per area (Oakland first, then Niles), so a city's places are together.
-                ForEach(Array(session.content.areas.enumerated()), id: \.element.id) { index, area in
-                    Section {
-                        ForEach(session.content.pois(in: area)) { poi in poiRow(poi) }
-                    } header: {
-                        Text(index == 0 ? "Bring up a point of interest now · \(area.name)" : area.name)
-                            .foregroundStyle(Color.devSecondary)
-                    } footer: {
-                        if index == session.content.areas.count - 1 {
-                            Text((canArrive
-                                  ? "Tap a place to start it straight away, even mid-story. The demo walk carries on afterwards."
-                                  : "Tap Start Exploring first to bring a place up.")
-                                 + " The map button opens the exact spot in Maps.")
-                                .foregroundStyle(Color.devSecondary)
-                        }
-                    }
                 }
             }
             .tint(Color.devGreen)   // buttons; the app's green is too dark on the dark-mode sheet
-            .navigationTitle("Developer tools")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("Restart the walk?", isPresented: $confirmingRestart, titleVisibility: .visible) {
                 if isWalking {
@@ -132,12 +120,10 @@ struct DeveloperToolsView: View {
     /// Something to restart: a walk going (or just ended), or a journal to clear.
     private var canRestart: Bool { isWalking || !journal.entries.isEmpty }
 
-    private var canArrive: Bool { session.phase != .idle && session.phase != .ended }
-
     private var walkModeFooter: String {
         let about = walkMode == .demo
-            ? "Places come up on a timer, wherever you are. Use it indoors and for demos."
-            : "Places come up when you walk within their trigger radius. Start the walk with Stroll open on your phone; it keeps going with the phone locked."
+            ? "Hear a neighbourhood's stories from wherever you are. Its places come up one after another, in a random order."
+            : "Places come up as you walk near them. Start with Stroll open on your phone; it keeps going with the phone locked."
         return session.phase == .idle ? about : about + " Changing the mode now ends this walk."
     }
 
@@ -173,14 +159,59 @@ struct DeveloperToolsView: View {
         }
     }
 
+    private func nearestPlace(to coordinate: StrollContent.Coordinate) -> (poi: StrollContent.POI, meters: Double)? {
+        session.content.pois
+            .map { (poi: $0, meters: POIDetector.distance(coordinate, $0.coordinate)) }
+            .min { $0.meters < $1.meters }
+    }
+
+    private var watchDetail: String {
+        if link.isReachable { return "Mirrors the phone: buzz, photo and buttons." }
+        if link.isWatchAppInstalled { return "Open Stroll on the watch, or tap Start Exploring." }
+        return "Install Stroll on the paired Apple Watch."
+    }
+}
+
+/// Settings → Bring up a place now: every place by neighbourhood. Tap one to start it straight
+/// away (once exploring), or open its pin in Maps.
+private struct BringUpPlaceView: View {
+    @EnvironmentObject private var session: ExploreSession
+    /// Closes Settings (the place comes up once it has gone).
+    let close: () -> Void
+
+    private var canArrive: Bool { session.phase != .idle && session.phase != .ended }
+
+    var body: some View {
+        List {
+            ForEach(Array(session.content.areas.enumerated()), id: \.element.id) { index, area in
+                Section {
+                    ForEach(session.content.pois(in: area)) { poi in poiRow(poi) }
+                } header: {
+                    Text(area.name).foregroundStyle(Color.devSecondary)
+                } footer: {
+                    if index == session.content.areas.count - 1 {
+                        Text((canArrive
+                              ? "Tap a place to start it straight away, even mid-story. Exploring carries on afterwards."
+                              : "Tap Start Exploring first to bring a place up.")
+                             + " The map button opens the exact spot in Maps.")
+                            .foregroundStyle(Color.devSecondary)
+                    }
+                }
+            }
+        }
+        .tint(Color.devGreen)
+        .navigationTitle("Bring up a place")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
     /// A place: tap to bring it up now (once exploring), or open its pin in Maps (always).
     private func poiRow(_ poi: StrollContent.POI) -> some View {
         HStack(spacing: 12) {
             Button {
                 // Close this sheet first and bring the place up once it has gone: opening the
-                // story sheet mid-close cut the close short, and Developer tools came back later
+                // story sheet mid-close cut the close short, and Settings came back later
                 // (for example when tapping End).
-                dismiss()
+                close()
                 Task {
                     try? await Task.sleep(for: .milliseconds(500))
                     session.arriveNow(poi.id)
@@ -221,17 +252,6 @@ struct DeveloperToolsView: View {
         return parts?.url
     }
 
-    private func nearestPlace(to coordinate: StrollContent.Coordinate) -> (poi: StrollContent.POI, meters: Double)? {
-        session.content.pois
-            .map { (poi: $0, meters: POIDetector.distance(coordinate, $0.coordinate)) }
-            .min { $0.meters < $1.meters }
-    }
-
-    private var watchDetail: String {
-        if link.isReachable { return "Mirrors the phone: buzz, photo and buttons." }
-        if link.isWatchAppInstalled { return "Open Stroll on the watch, or tap Start Exploring." }
-        return "Install Stroll on the paired Apple Watch."
-    }
 }
 
 /// Every place's photo with its photographer, licence and source (Wikimedia Commons). CC BY and
@@ -272,7 +292,7 @@ struct PhotoCreditsView: View {
     }
 }
 
-/// Developer tools colours: readable first (looks don't matter here). Each passes WCAG AA
+/// Settings colours: readable first (looks don't matter here). Each passes WCAG AA
 /// (4.5:1) on the sheet's backgrounds in light mode (#FFFFFF, #F2F2F7) and dark mode
 /// (#000000, #1C1C1E, #2C2C2E). Checked Nov 16, 2026: green 4.9 / 7.7, red 5.4 / 4.9,
 /// orange 5.0 / 7.8, secondary 7.9 / 8.3. The system's grey (3.1) and red (3.2) fail in light

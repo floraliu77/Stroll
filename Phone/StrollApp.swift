@@ -6,12 +6,13 @@ struct StrollApp: App {
     @StateObject private var link = PhoneLink()
     @StateObject private var session = ExploreSession.live()
     @StateObject private var journal = JournalStore()
-    /// The phone's real position, used when Developer tools is set to Real location.
+    /// The phone's real position, used when Settings is set to Real location (the default).
     @StateObject private var liveLocation = LiveLocationSource()
     @State private var headphones = HeadphoneWatcher()
     /// The first-launch setup: an intro screen, then one screen per permission.
     @StateObject private var setup = SetupFlow(asker: SystemPermissions())
-    @AppStorage(WalkMode.storageKey) private var walkMode: WalkMode = .demo
+    @AppStorage(WalkMode.storageKey) private var walkMode: WalkMode = .real
+    @AppStorage(WalkMode.anywhereAreaKey) private var anywhereArea = WalkMode.defaultArea
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -44,10 +45,12 @@ struct StrollApp: App {
             .onChange(of: scenePhase) { _, _ in updateReminder() }
             .onChange(of: session.phase) { _, _ in updateReminder() }
             .onChange(of: walkMode) { _, _ in useWalkMode() }
+            .onChange(of: anywhereArea) { _, _ in useWalkMode() }
         }
     }
 
-    /// Points the session at the demo walk or the phone's real position. Changed during a walk
+    /// Points the session at the phone's real position, or Stroll from anywhere in the chosen
+    /// neighbourhood. Changed during a walk
     /// (or on "Walk complete"), the walk ends first, back to the map, since the source can only
     /// change between walks.
     private func useWalkMode() {
@@ -56,7 +59,7 @@ struct StrollApp: App {
         case .real:
             session.useSource(liveLocation)
         case .demo:
-            if !(session.source is DemoWalk) { session.useSource(DemoWalk(content: session.content)) }
+            session.useSource(DemoWalk(content: session.content, areaID: anywhereArea))
         }
     }
 
@@ -164,10 +167,10 @@ private struct StrollTabBar: View {
     }
 }
 
-/// Temporary testing tools, opened from the settings button on the Explore map.
-struct DeveloperToolsSheet: View {
+/// Settings, opened from the settings button on the Explore map.
+struct SettingsSheet: View {
     var body: some View {
-        DeveloperToolsView()
+        SettingsView()
             .presentationDragIndicator(.visible)
     }
 }

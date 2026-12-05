@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Demo mode only, between places: a small card with a little person walking and "Taking a
+/// Stroll from anywhere only, between places: a small card with a little person walking and "Taking a
 /// stroll", so waiting for the next place doesn't feel like nothing is happening (testers found
 /// the plain wait awkward). It shows only while the demo walk counts down to the next place:
 /// not before Start Exploring, not while a place is open, not while paused, never with real
@@ -40,7 +40,7 @@ struct DemoStrollCard: View {
             VStack(spacing: 2) {
                 Text("Next place in \(seconds) s")
                     .monospacedDigit()
-                Text("Demo mode only")
+                Text("Stroll from anywhere")
             }
             .font(.footnote)
             .foregroundStyle(Color.strollMuted)

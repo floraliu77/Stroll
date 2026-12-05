@@ -6,6 +6,7 @@ import SwiftUI
 struct ExploringPanel: View {
     @EnvironmentObject private var session: ExploreSession
     @EnvironmentObject private var liveLocation: LiveLocationSource
+    @AppStorage(WalkMode.storageKey) private var walkMode: WalkMode = .real
     @State private var confirmingEnd = false
     /// Height of this panel from its top edge to the bottom of the screen: the story sheet slides
     /// down to exactly this, so it covers the panel instead of sinking below it.
@@ -55,7 +56,9 @@ struct ExploringPanel: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.strollMuted)
                     .multilineTextAlignment(.center)
-                if let nearest = nearestText {
+                if farFromEverything {
+                    farAwayNote
+                } else if let nearest = nearestText {
                     Label(nearest, systemImage: "location.north.line")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.strollInk)
@@ -111,6 +114,29 @@ struct ExploringPanel: View {
             .formatted(.measurement(width: .abbreviated, usage: .road))
         let minutes = max(1, Int((meters / StrollContent.Route.metersPerMinute).rounded(.up)))
         return "Nearest place: \(distance) · about \(minutes) min walk"
+    }
+
+    /// Real location, and no Stroll place within reach of any neighbourhood (most beta testers
+    /// aren't in Pittsburgh or Fremont): nothing would ever come up, so say so and offer Stroll
+    /// from anywhere instead.
+    private var farFromEverything: Bool {
+        guard !session.isDemo, session.phase == .exploring, liveLocation.status == .tracking,
+              let fix = liveLocation.lastFix else { return false }
+        return session.content.area(near: fix.coordinate) == nil
+    }
+
+    private var farAwayNote: some View {
+        VStack(spacing: 8) {
+            Text("No Stroll places near you yet. Hear a neighbourhood's stories from wherever you are instead.")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.strollInk)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            // Switching ends this walk and goes back to the map (the source only changes between
+            // walks); Start Exploring then plays the neighbourhood chosen in Settings.
+            TextLinkButton(title: "Stroll from anywhere") { walkMode = .demo }
+        }
+        .padding(.top, 4)
     }
 
     private var foundText: String {

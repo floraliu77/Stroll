@@ -1,17 +1,22 @@
 import CoreLocation
 import Foundation
 
-/// Which positions the walk uses. Chosen in Developer tools and remembered between launches.
+/// How places come up. Chosen in Settings and remembered between launches. Real location is the
+/// default; anyone who used the old Demo walk is on Stroll from anywhere (same stored value).
 enum WalkMode: String, CaseIterable, Identifiable {
-    /// The scripted demo walk: places come up on a timer, wherever you are. For desks and demos.
-    case demo
     /// The phone's real position: places come up when you walk within their trigger radius.
     case real
+    /// Stroll from anywhere (was "Demo walk"): a neighbourhood's places come up one after another
+    /// on a timer, in a random order, wherever you are (DemoWalk). Stored as "demo".
+    case demo
 
     static let storageKey = "walkMode"
+    /// Stroll from anywhere: the neighbourhood (StrollContent.Area.id) whose stories play.
+    static let anywhereAreaKey = "anywhere.area"
+    static let defaultArea = "oakland-pittsburgh"
 
     var id: String { rawValue }
-    var title: String { self == .demo ? "Demo walk" : "Real location" }
+    var title: String { self == .demo ? "Stroll from anywhere" : "Real location" }
 }
 
 /// The phone's real position, for walks outside. Feeds the same place detection as the demo walk
@@ -46,7 +51,7 @@ final class LiveLocationSource: NSObject, ObservableObject, LocationSource, CLLo
     @Published private(set) var status: Status = .off
     @Published private(set) var lastFix: Fix?
 
-    /// Positions less accurate than this are shown in Developer tools but don't trigger places.
+    /// Positions less accurate than this are shown in Settings but don't trigger places.
     /// Tall buildings (the Cathedral of Learning, Fifth Avenue) can push accuracy past it.
     let maxAccuracyMeters = 30.0
 

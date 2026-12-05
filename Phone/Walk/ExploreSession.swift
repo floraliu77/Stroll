@@ -190,7 +190,7 @@ final class ExploreSession: ObservableObject {
 
     private let voice: GuideVoice
     private let alert: ArrivalAlert
-    /// Where locations come from. Swapped with `useSource` (Developer tools), only before a walk.
+    /// Where locations come from. Swapped with `useSource` (Settings), only before a walk.
     private(set) var source: LocationSource
     private let timing: Timing
     private var task: Task<Void, Never>?
@@ -538,7 +538,7 @@ final class ExploreSession: ObservableObject {
         }
     }
 
-    /// Developer tools: bring up a point of interest now, wherever the participant is.
+    /// Settings: bring up a point of interest now, wherever the participant is.
     func arriveNow(_ poiID: String) {
         guard phase != .idle, phase != .ended, let next = content.poi(poiID) else { return }
         reachStop(next)
@@ -595,7 +595,7 @@ final class ExploreSession: ObservableObject {
 
     private func arrive(at next: StrollContent.POI) {
         cancelQuiet()
-        source.placeOpened()   // a place brought up from Developer tools mid-countdown restarts it
+        source.placeOpened()   // a place brought up from Settings mid-countdown restarts it
         pending = nil
         arrived.insert(next.id)
         run { [self] in
