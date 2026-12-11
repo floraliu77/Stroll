@@ -292,12 +292,19 @@ struct StopSheet: View {
         }
         if session.confirmingOutLoud {
             VStack(spacing: 10) {
-                Label("Headphones aren't connected", systemImage: "headphones")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.strollInk)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Headphones not detected", systemImage: "headphones")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.strollInk)
+                    Text("Plays through your headphones if they're connected, or your phone's speaker if not.")
+                        .font(.footnote)
+                        .foregroundStyle(Color.strollMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
                 HStack(spacing: 10) {
-                    PanelButton(title: "Play out loud", symbol: "play.fill", filled: true) { session.confirmOutLoud() }
+                    PanelButton(title: "Play", symbol: "play.fill", filled: true) { session.confirmOutLoud() }
                     PanelButton(title: "Keep reading", symbol: nil, filled: false) { session.cancelOutLoud() }
                 }
             }

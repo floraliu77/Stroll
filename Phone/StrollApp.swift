@@ -193,17 +193,19 @@ struct ListeningPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Headphones aren't connected", isPresented: shown(session.listenQuestion != nil && place == .app)) {
+            // "Not detected", not "not connected": newer AirPods can be connected without the
+            // iPhone sending them sound until something plays (testing, Build 9).
+            .alert("Headphones not detected", isPresented: shown(session.listenQuestion != nil && place == .app)) {
                 Button("I'll connect them") { session.answer(.connectHeadphones) }
                 Button("Read mode") { session.answer(.read) }
-                Button("Play out loud") { session.answer(.outLoud) }
+                Button("Play") { session.answer(.outLoud) }
                 Button("Cancel", role: .cancel) { session.answer(.cancel) }
             } message: {
-                Text("Stroll tells you about each place out loud. Read mode shows it as text instead, with no sound.")
+                Text("If your headphones are connected, Stroll plays through them. If not, it plays from your phone's speaker. Read mode shows each place as text, with no sound.")
             }
             .alert("Connect your headphones", isPresented: shown(session.waitingForHeadphones != nil && place == .app)) {
                 Button("Read mode instead") { restartWaiting(.read) }
-                Button("Play out loud instead") { restartWaiting(.outLoud) }
+                Button("Play instead") { restartWaiting(.outLoud) }
                 Button("Cancel", role: .cancel) { session.cancelWaiting() }
             } message: {
                 Text("Stroll starts as soon as they're connected.")

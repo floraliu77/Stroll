@@ -626,6 +626,23 @@ func checkListening(_ content: StrollContent) async {
     check(session.phase == .exploring && !session.reading, "connecting the headphones starts exploring by itself")
     session.end(); session.reset()
 
+    // Newer AirPods can read as "not there" until the audio is taken: Start looks again first.
+    // Found: it starts with no question. Still not there: it asks.
+    session.headphonesChanged(connected: false)
+    session.recheckHeadphones = { true }
+    session.requestStart()
+    await waitFor("starts after the recheck finds headphones") { session.phase == .exploring }
+    check(session.listenQuestion == nil && !session.reading && session.headphonesConnected,
+          "Start looks again for headphones and, finding them, starts without asking")
+    session.end(); session.reset()
+    session.headphonesChanged(connected: false)
+    session.recheckHeadphones = { false }
+    session.requestStart()
+    await waitFor("asks after the recheck") { session.listenQuestion != nil }
+    check(session.phase == .idle, "still no headphones after looking again: Start asks how to listen")
+    session.answer(.cancel)
+    session.recheckHeadphones = nil
+
     // Play out loud: starts with the voice.
     session.headphonesChanged(connected: false)
     session.requestStart()

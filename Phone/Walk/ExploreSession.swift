@@ -129,6 +129,12 @@ final class ExploreSession: ObservableObject {
     @Published private(set) var headphonesConnected = true
     /// Start was tapped without headphones: which start is waiting for an answer.
     @Published private(set) var listenQuestion: PendingStart?
+    /// Looks again for headphones before asking about them: newer AirPods can be connected
+    /// while the iPhone still reports the speaker, until an app takes the audio (testing,
+    /// Build 9). Set by the app; returns whether headphones turned up. Nil in the checks.
+    var recheckHeadphones: (@MainActor () async -> Bool)?
+    /// Looking again for headphones (a moment), so a second tap doesn't start twice.
+    private var rechecking = false
     /// "I'll connect them": this start goes ahead by itself once headphones connect.
     @Published private(set) var waitingForHeadphones: PendingStart?
     /// Read mode and headphones just connected: ask "Turn on voice?".
@@ -227,12 +233,30 @@ final class ExploreSession: ObservableObject {
     /// Start Exploring / Start walk. With headphones connected it starts straight away; without,
     /// it asks how to listen first (`listenQuestion`, answered with `answer(_:)`).
     func requestStart(walk: StrollContent.Route? = nil) {
-        guard phase == .idle, listenQuestion == nil else { return }
+        guard phase == .idle, listenQuestion == nil, !rechecking else { return }
         waitingForHeadphones = nil
         if headphonesConnected {
             start(walk: walk)
-        } else {
-            listenQuestion = PendingStart(walk: walk)
+            return
+        }
+        withHeadphonesRechecked { [self] found in
+            guard phase == .idle else { return }
+            if found { start(walk: walk) } else { listenQuestion = PendingStart(walk: walk) }
+        }
+    }
+
+    /// Runs `then` with whether headphones are there, after looking again if they didn't seem to be.
+    private func withHeadphonesRechecked(_ then: @escaping @MainActor (Bool) -> Void) {
+        guard !headphonesConnected, let recheckHeadphones else {
+            then(headphonesConnected)
+            return
+        }
+        rechecking = true
+        Task { @MainActor [self] in
+            let found = await recheckHeadphones()
+            rechecking = false
+            if found { headphonesConnected = true }
+            then(found || headphonesConnected)
         }
     }
 
@@ -313,12 +337,15 @@ final class ExploreSession: ObservableObject {
 
     /// The Listen side of the switch. With headphones it switches at once; without, it asks.
     func chooseListen() {
-        guard reading else { return }
-        if headphonesConnected {
-            turnOnVoice()
-            startListening()
-        } else {
-            confirmingOutLoud = true
+        guard reading, !rechecking else { return }
+        withHeadphonesRechecked { [self] found in
+            guard reading else { return }
+            if found {
+                turnOnVoice()
+                startListening()
+            } else {
+                confirmingOutLoud = true
+            }
         }
     }
 

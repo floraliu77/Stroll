@@ -201,7 +201,26 @@ final class HeadphoneWatcher {
         return AVAudioSession.sharedInstance().currentRoute.outputs.contains { headphones.contains($0.portType) }
     }
 
+    /// Looks again before Stroll says headphones aren't there. Newer AirPods (automatic switching,
+    /// ear detection) can be connected while the iPhone still sends sound to the speaker, until
+    /// an app takes the audio. So take it for a moment, give iOS time to move it to the
+    /// headphones, check, and give it back (music that paused carries on).
+    static func recheck() async -> Bool {
+        if connected { return true }
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playback, mode: .spokenAudio)
+        guard (try? audio.setActive(true)) != nil else { return connected }
+        for _ in 0..<8 where !connected {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let found = connected
+        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+        StrollLog.audio.log("headphone recheck: \(found ? "found" : "none", privacy: .public)")
+        return found
+    }
+
     func watch(_ session: ExploreSession) {
+        session.recheckHeadphones = { await HeadphoneWatcher.recheck() }
         session.headphonesChanged(connected: Self.connected)
         observer = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak session] _ in
             Task { @MainActor in session?.headphonesChanged(connected: HeadphoneWatcher.connected) }

@@ -70,12 +70,12 @@ private struct ListenQuestionScreen: View {
         ScrollView {
             VStack(spacing: 8) {
                 Image(systemName: "headphones").font(.title3).foregroundStyle(Color.strollGreen)
-                Text("Headphones aren't connected")
+                Text("Headphones not detected")
                     .font(.headline)
                     .multilineTextAlignment(.center)
                 PrimaryButton("I'll connect them") { mirror.send(.listenWithHeadphones) }
                 SecondaryButton("Read mode") { mirror.send(.listenByReading) }
-                SecondaryButton("Play out loud") { mirror.send(.listenOutLoud) }
+                SecondaryButton("Play") { mirror.send(.listenOutLoud) }
                 SecondaryButton("Cancel") { mirror.send(.cancelStart) }
                 ProblemText()
             }
@@ -259,8 +259,8 @@ private struct ListenReadButton: View {
     var body: some View {
         if mirror.state.confirmingOutLoud {
             // Listen with no headphones: nothing plays until they say so, as on the phone.
-            Text("Headphones aren't connected").font(.footnote).multilineTextAlignment(.center)
-            PrimaryButton("Play out loud") { mirror.send(.playOutLoud) }
+            Text("Headphones not detected").font(.footnote).multilineTextAlignment(.center)
+            PrimaryButton("Play") { mirror.send(.playOutLoud) }
             SecondaryButton("Keep reading") { mirror.send(.keepReadingInstead) }
         } else {
             SecondaryButton(mirror.state.reading ? "Listen instead" : "Read instead") {
